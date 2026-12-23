@@ -25,6 +25,35 @@ export function meterConsumption(meters: MeterInput[]): number {
   }, 0);
 }
 
+const DAY = 86_400_000;
+/** So weit vor Beginn bzw. nach Ende des Zeitraums gilt eine Ablesung noch als Anfangs- bzw. Endstand. */
+const EDGE = 62 * DAY;
+/** Ablesungen, die für den Zeitraum geladen werden müssen (siehe periodReadings) */
+export const readingWindow = (start: Date, end: Date) => ({ gte: new Date(+start - EDGE), lte: new Date(+end + EDGE) });
+
+/**
+ * Ablesungen eines Zählers für den Abrechnungszeitraum: alle darin, dazu der Stand vom Jahreswechsel, wenn er knapp
+ * außerhalb liegt. Der Stand vom 31.12. ist der Anfangsstand des neuen Jahres, einer vom 2.1. der Endstand des alten.
+ * Liegt an der Grenze (± 7 Tage) schon eine Ablesung im Zeitraum, zählt diese. Hochgerechnet wird über den gemessenen
+ * Zeitraum (meterConsumption), Anfangs- und Endtag eingeschlossen: Ein Stand von außerhalb zählt darum ab dem Folgetag
+ * bzw. bis zum Vortag, 31.12. bis 31.12. ist genau ein Jahr.
+ */
+export function periodReadings<R extends { date: Date }>(readings: R[], start: Date, end: Date): R[] {
+  const sorted = [...readings].sort((a, b) => +a.date - +b.date);
+  const inside = sorted.filter((r) => r.date >= start && r.date <= end);
+  const before = sorted.filter((r) => r.date < start && +start - +r.date <= EDGE).at(-1);
+  const after = sorted.find((r) => r.date > end && +r.date - +end <= EDGE);
+  const near = 7 * DAY;
+  const moved = (r: R, ms: number): R => ({ ...r, date: new Date(+r.date + ms) });
+  const atStart = inside.length > 0 && +inside[0].date - +start <= near;
+  const atEnd = inside.length > 0 && +end - +inside[inside.length - 1].date <= near;
+  return [...(before && !atStart ? [moved(before, DAY)] : []), ...inside, ...(after && !atEnd ? [moved(after, -DAY)] : [])];
+}
+
+/** Dieselben Ablesungen mit Daten innerhalb des Zeitraums, für die Aufteilung auf Mietverhältnisse. */
+export const clampReadings = <R extends { date: Date }>(readings: R[], start: Date, end: Date): R[] =>
+  readings.map((r) => ({ ...r, date: r.date < start ? start : r.date > end ? end : r.date }));
+
 /** Ablesung höchstens so weit vom Ein-/Auszugstag entfernt (Übergabe am Wochenende o. Ä.). */
 export const READING_TOLERANCE_DAYS = 7;
 const TOL = READING_TOLERANCE_DAYS * 86_400_000;

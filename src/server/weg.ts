@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import type { AllocationMethod } from "@/lib/allocation";
 import { buildWegStatement, reserveBalanceAtYearEnd, scopeUnits } from "@/lib/allocation/weg";
+import { periodReadings, readingWindow } from "@/lib/allocation/meter-split";
 import { meterConsumption } from "@/server/statements";
 
 /**
@@ -22,7 +23,7 @@ export async function computeWeg(tenantId: string, propertyId: string, year: num
       include: {
         meters: {
           where: { type: { in: ["WAERME", "WASSER_WARM"] } },
-          include: { readings: { where: { date: { gte: yStart, lte: yEnd } }, orderBy: { value: "asc" } } },
+          include: { readings: { where: { date: readingWindow(yStart, yEnd) }, orderBy: { value: "asc" } } },
         },
       },
       orderBy: { label: "asc" },
@@ -47,7 +48,7 @@ export async function computeWeg(tenantId: string, propertyId: string, year: num
     label: u.label,
     area: Number(u.area),
     mea: u.mea ?? 0,
-    consumption: meterConsumption(u.meters),
+    consumption: meterConsumption(u.meters.map((m) => ({ type: m.type, readings: periodReadings(m.readings, yStart, yEnd) }))),
     subcommunityId: u.subcommunityId,
     type: u.type,
   }));
