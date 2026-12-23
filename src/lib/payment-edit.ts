@@ -62,15 +62,20 @@ export async function editPayment(tenantId: string, id: string, e: PaymentEdit):
 }
 
 /**
- * Zahlung löschen; ein Teilbetrag (#106) geht dabei an die ursprüngliche Buchung zurück. false = nicht gefunden.
+ * Zahlung löschen; ein Teilbetrag (#106) geht dabei an die ursprüngliche Buchung zurück.
+ * Eine aufgeteilte Buchung bleibt stehen: mit ihr verschwänden die Teile, die andere Sollstellungen bezahlen.
  * Ein gelöschter Bankumsatz kommt beim nächsten Bank-Sync wieder: der Abruf beginnt dann spätestens an seinem Datum.
  */
 // Banken liefern ohne neue Freigabe meist nur 90 Tage: weiter zurück würde der Abruf scheitern und der Sync hängen bleiben.
 const resyncFrom = (date: Date) => new Date(Math.max(date.getTime(), Date.now() - 75 * 86_400_000));
 
-export async function deletePayment(tenantId: string, id: string): Promise<boolean> {
-  const p = await prisma.payment.findFirst({ where: { id, tenantId }, select: { id: true, amount: true, splitFromId: true, accountId: true, date: true, externalId: true } });
-  if (!p) return false;
+export const PAYMENT_IS_SPLIT =
+  "Die Buchung ist auf mehrere Sollstellungen aufgeteilt. Zuerst unter „Bearbeiten“ die Zuordnungen entfernen, dann lässt sie sich löschen.";
+
+export async function deletePayment(tenantId: string, id: string): Promise<{ ok: true } | { error: string; notFound?: boolean }> {
+  const p = await prisma.payment.findFirst({ where: { id, tenantId }, select: { _count: { select: { splits: true } }, id: true, amount: true, splitFromId: true, accountId: true, date: true, externalId: true } });
+  if (!p) return { error: "Buchung nicht gefunden", notFound: true };
+  if (p._count.splits > 0) return { error: PAYMENT_IS_SPLIT };
   const resync = !p.splitFromId && p.accountId && p.externalId?.startsWith("eb:");
   await prisma.$transaction([
     ...(p.splitFromId ? [prisma.payment.update({ where: { id: p.splitFromId }, data: { amount: { increment: p.amount } } })] : []),
@@ -79,7 +84,7 @@ export async function deletePayment(tenantId: string, id: string): Promise<boole
       ? [prisma.bankLink.updateMany({ where: { tenantId, accountId: p.accountId!, lastSyncAt: { gt: resyncFrom(p.date) } }, data: { lastSyncAt: resyncFrom(p.date) } })]
       : []),
   ]);
-  return true;
+  return { ok: true };
 }
 
 export type Allocation = { chargeId: string; amount: number };

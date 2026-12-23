@@ -22,7 +22,7 @@ import { audit } from "@/lib/audit";
 import { saveFile } from "@/lib/storage";
 import { money } from "@/lib/format";
 import { dunningFor } from "@/server/dunning";
-import { DUNNING_FEE } from "@/lib/dunning";
+import { DUNNING_FEE, nextDunning } from "@/lib/dunning";
 import { queueEmails } from "@/server/outbox";
 
 // Standard-Kontenrahmen für den Mandanten anlegen (idempotent).
@@ -45,7 +45,8 @@ export async function createAccount(_p: ActionState, fd: FormData): Promise<Acti
   const user = await requireWriter();
   const r = accountSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return fail(r.error.issues[0]?.message);
-  await prisma.account.create({ data: { ...r.data, tenantId: user.tenantId } });
+  const acc = await prisma.account.create({ data: { ...r.data, tenantId: user.tenantId } });
+  await audit(user, "CREATE", "Account", acc.id, `${acc.name}${acc.iban ? ` ${acc.iban}` : ""}`);
   return done();
 }
 export async function updateAccount(_p: ActionState, fd: FormData): Promise<ActionState> {
@@ -56,11 +57,14 @@ export async function updateAccount(_p: ActionState, fd: FormData): Promise<Acti
   const acc = await prisma.account.findFirst({ where: { id, tenantId: user.tenantId }, select: { id: true } });
   if (!acc) return fail("Konto nicht gefunden");
   await prisma.account.update({ where: { id: acc.id }, data: { name: r.data.name, type: r.data.type, iban: r.data.iban ?? null } });
+  await audit(user, "UPDATE", "Account", acc.id, `${r.data.name}${r.data.iban ? ` ${r.data.iban}` : ""}`);
   return done();
 }
 export async function deleteAccount(fd: FormData): Promise<void> {
   const user = await requireWriter();
-  await prisma.account.deleteMany({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId } });
+  const id = String(fd.get("id") ?? "");
+  const { count } = await prisma.account.deleteMany({ where: { id, tenantId: user.tenantId } });
+  if (count) await audit(user, "DELETE", "Account", id);
   revalidatePath("/", "layout");
 }
 
@@ -69,7 +73,12 @@ export async function createCharge(_p: ActionState, fd: FormData): Promise<Actio
   const user = await requireWriter();
   const r = chargeSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return fail(r.error.issues[0]?.message);
-  await prisma.charge.create({ data: { ...r.data, tenantId: user.tenantId } });
+  if (r.data.leaseId) {
+    const lease = await prisma.lease.findFirst({ where: { id: r.data.leaseId, tenantId: user.tenantId }, select: { id: true } });
+    if (!lease) return fail("Vertrag nicht gefunden");
+  }
+  const charge = await prisma.charge.create({ data: { ...r.data, tenantId: user.tenantId } });
+  await audit(user, "CREATE", "Charge", charge.id, `${r.data.type} ${r.data.period.toISOString().slice(0, 7)}: ${r.data.amount}`);
   return done();
 }
 // Zeitraum, Fälligkeit, Betrag, Text korrigieren (#132) statt löschen und neu anlegen
@@ -89,7 +98,14 @@ export async function updateCharge(_p: ActionState, fd: FormData): Promise<Actio
 }
 export async function deleteCharge(fd: FormData): Promise<void> {
   const user = await requireWriter();
-  await prisma.charge.deleteMany({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId } });
+  const charge = await prisma.charge.findFirst({
+    where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId },
+    select: { id: true, type: true, period: true, amount: true },
+  });
+  if (charge) {
+    await prisma.charge.delete({ where: { id: charge.id } });
+    await audit(user, "DELETE", "Charge", charge.id, `${charge.type} ${charge.period.toISOString().slice(0, 7)}: ${charge.amount}`);
+  }
   revalidatePath("/", "layout");
 }
 
@@ -125,7 +141,7 @@ export async function generateCharges(_p: ActionState, fd: FormData): Promise<Ac
         : "Keine neuen Sollstellungen: für diesen Monat sind schon alle angelegt.",
     );
   }
-  revalidatePath("/", "layout");
+  await audit(user, "CREATE", "Charge", null, `Sollstellungslauf ${r.data.month}: ${created}`);
   return done();
 }
 
@@ -138,6 +154,7 @@ export async function createPayment(_p: ActionState, fd: FormData): Promise<Acti
     // Größere Buchung: nur der offene Betrag geht an die Sollstellung, der Rest bleibt frei (#106).
     const r = await assignToCharge(user.tenantId, existingId, String(fd.get("chargeId") ?? ""));
     if ("error" in r) return fail(r.error);
+    await audit(user, "UPDATE", "Payment", existingId, `Sollstellung ${String(fd.get("chargeId") ?? "")} zugeordnet`);
     return done();
   }
   const r = paymentSchema.safeParse(Object.fromEntries(fd));
@@ -147,14 +164,24 @@ export async function createPayment(_p: ActionState, fd: FormData): Promise<Acti
     const c = await prisma.charge.findFirst({ where: { id: r.data.chargeId, tenantId: user.tenantId }, select: { id: true } });
     if (!c) return fail("Sollstellung nicht gefunden");
   }
-  await prisma.payment.create({ data: { ...r.data, tenantId: user.tenantId, reviewedAt: new Date() } }); // von Hand erfasst = geprüft
+  if (r.data.accountId) {
+    const a = await prisma.account.findFirst({ where: { id: r.data.accountId, tenantId: user.tenantId }, select: { id: true } });
+    if (!a) return fail("Konto nicht gefunden");
+  }
+  const payment = await prisma.payment.create({ data: { ...r.data, tenantId: user.tenantId, reviewedAt: new Date() } }); // von Hand erfasst = geprüft
+  await audit(user, "CREATE", "Payment", payment.id, `${r.data.direction} ${r.data.date.toISOString().slice(0, 10)}: ${r.data.amount}`);
   return done();
 }
-export async function deletePayment(fd: FormData): Promise<void> {
+export async function deletePayment(fd: FormData): Promise<{ error?: string }> {
   const user = await requireWriter();
+  const id = String(fd.get("id") ?? "");
+  const p = await prisma.payment.findFirst({ where: { id, tenantId: user.tenantId }, select: { amount: true, date: true, direction: true } });
   // Teilbetrag (#106) löschen: Betrag geht zurück an die ursprüngliche Buchung
-  await removePayment(user.tenantId, String(fd.get("id") ?? ""));
+  const r = await removePayment(user.tenantId, id);
+  if ("error" in r) return { error: r.error };
+  await audit(user, "DELETE", "Payment", id, p ? `${p.direction} ${p.date.toISOString().slice(0, 10)}: ${p.amount}` : undefined);
   revalidatePath("/", "layout");
+  return {};
 }
 
 // Kontobewegung: Notiz + verknüpfte Belege/Dokumente setzen (#23), Zuordnung ändern/lösen und
@@ -174,6 +201,9 @@ export async function updatePaymentDetails(_p: ActionState, fd: FormData): Promi
       .map(([k, v]) => ({ chargeId: k.slice("alloc.".length), amount: parseDecimal(String(v)) }));
     const a = await assignPayment(user.tenantId, id, allocations);
     if ("error" in a) return fail(a.error);
+    await audit(user, "UPDATE", "Payment", id, allocations.length ? `Zugeordnet: ${allocations.map((x) => `${x.amount} an ${x.chargeId}`).join(", ")}` : "Zuordnung gelöst");
+  } else {
+    await audit(user, "UPDATE", "Payment", id, "Notiz/Belege");
   }
   return done();
 }
@@ -186,12 +216,15 @@ export async function createMandate(_p: ActionState, fd: FormData): Promise<Acti
   const p = await prisma.person.findFirst({ where: { id: r.data.personId, tenantId: user.tenantId }, select: { id: true } });
   if (!p) return fail("Person nicht gefunden");
   if (!isValidIban(r.data.iban)) return fail("IBAN ist ungültig");
-  await prisma.sepaMandate.create({ data: { ...r.data, tenantId: user.tenantId } });
+  const mandate = await prisma.sepaMandate.create({ data: { ...r.data, tenantId: user.tenantId } });
+  await audit(user, "CREATE", "SepaMandate", mandate.id, `${r.data.mandateRef} ${r.data.iban}`);
   return done();
 }
 export async function deleteMandate(fd: FormData): Promise<void> {
   const user = await requireWriter();
-  await prisma.sepaMandate.deleteMany({ where: { id: String(fd.get("id") ?? ""), tenantId: user.tenantId } });
+  const id = String(fd.get("id") ?? "");
+  const { count } = await prisma.sepaMandate.deleteMany({ where: { id, tenantId: user.tenantId } });
+  if (count) await audit(user, "DELETE", "SepaMandate", id);
   revalidatePath("/", "layout");
 }
 
@@ -202,37 +235,33 @@ export async function importCamt(_p: ActionState, fd: FormData): Promise<ActionS
   if (!(file instanceof File) || file.size === 0) return fail("Keine Datei");
   const r = await importCamtStatement(user.tenantId, String(fd.get("accountId") ?? "") || null, await file.text());
   if ("error" in r) return fail(r.error);
+  await audit(user, "CREATE", "Payment", null, `Kontoauszug importiert: ${r.imported} neu, ${r.skipped} vorhanden, ${r.matched} zugeordnet`);
   revalidatePath("/", "layout");
   return { ok: true, error: `${r.imported} Buchungen übernommen, ${r.skipped} schon vorhanden, ${r.matched} zugeordnet` };
 }
 
 // --- Mahnung: nächste Stufe für überfällige Sollstellung ---
-const DUNNING_MIN_DAYS = 14; // Mindestabstand zwischen zwei Mahnstufen
 export async function createDunning(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
   const chargeId = String(fd.get("chargeId") ?? "");
   const charge = await prisma.charge.findFirst({
     where: { id: chargeId, tenantId: user.tenantId },
-    include: { dunnings: { orderBy: { date: "desc" }, take: 1 } },
+    include: { dunnings: { select: { level: true, date: true } } },
   });
   if (!charge) return fail("Sollstellung nicht gefunden");
 
   // Nächste Stufe erst nach Ablauf der Frist seit der letzten Mahnung.
-  const last = charge.dunnings[0];
-  if (last) {
-    const days = Math.floor((Date.now() - last.date.getTime()) / 86_400_000);
-    if (days < DUNNING_MIN_DAYS) {
-      const remaining = DUNNING_MIN_DAYS - days;
-      return {
-        error: `Letzte Mahnung vor ${days} Tag(en) erstellt. Nächste Mahnstufe frühestens in ${remaining} Tag(en) möglich.`,
-      };
-    }
+  const next = nextDunning(charge.dunnings, new Date());
+  if (!("level" in next)) {
+    return {
+      error: `Letzte Mahnung vor ${next.days} Tag(en) erstellt. Nächste Mahnstufe frühestens in ${next.remaining} Tag(en) möglich.`,
+    };
   }
-
-  const level = Math.min((last?.level ?? 0) + 1, 3);
-  await prisma.dunningNotice.create({
+  const { level } = next;
+  const notice = await prisma.dunningNotice.create({
     data: { tenantId: user.tenantId, chargeId, level, fee: DUNNING_FEE[level] ?? 0 },
   });
+  await audit(user, "CREATE", "DunningNotice", notice.id, `Mahnstufe ${level}, Sollstellung ${chargeId}`);
   revalidatePath("/", "layout");
   return { ok: true };
 }

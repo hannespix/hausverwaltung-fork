@@ -8,7 +8,7 @@ import { importCamtStatement } from "@/lib/bank-booking";
 import { invoiceCurrency, isEInvoice, parseEInvoice } from "@/lib/adapters/erechnung";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
 import { monthCharges, NK_PREPAYMENT_DESC, type RentReductionLike } from "@/lib/rent-components";
-import { DUNNING_FEE } from "@/lib/dunning";
+import { DUNNING_FEE, nextDunning } from "@/lib/dunning";
 import { assignPayment, editPayment } from "@/lib/payment-edit";
 import { answerRentIncrease, createRentIncrease } from "@/lib/rent-increase-db";
 import { assignSubcommunityUnits } from "@/lib/subcommunity";
@@ -168,7 +168,7 @@ export const OPERATIONS: Record<string, Op> = {
   },
 
   run_dunning: {
-    description: "Mahnlauf: für alle überfälligen, nicht voll bezahlten Sollstellungen die nächste Mahnstufe (max. 3) anlegen. Optional auf ein Objekt (propertyId) begrenzen.",
+    description: "Mahnlauf: für alle überfälligen, nicht voll bezahlten Sollstellungen die nächste Mahnstufe (max. 3) anlegen, frühestens 14 Tage nach der letzten. Optional auf ein Objekt (propertyId) begrenzen.",
     params: { propertyId: "optional: nur dieses Objekt" },
     run: async (p, a) => {
       const propertyId = s(a.propertyId);
@@ -179,14 +179,16 @@ export const OPERATIONS: Record<string, Op> = {
           dueDate: { lt: now },
           ...(propertyId ? { lease: { unit: { building: { propertyId } } } } : {}),
         },
-        include: { payments: { select: { amount: true } }, dunnings: { select: { level: true } } },
+        include: { payments: { select: { amount: true } }, dunnings: { select: { level: true, date: true } } },
       });
       let dunned = 0;
       for (const c of charges) {
         const open = Number(c.amount) - c.payments.reduce((x, pay) => x + Number(pay.amount), 0);
         if (open <= 0.005) continue;
-        const level = c.dunnings.length + 1;
-        if (level > 3) continue;
+        if (c.dunnings.some((d) => d.level >= 3)) continue;
+        const next = nextDunning(c.dunnings, now); // Frist der letzten Mahnung wie in der Oberfläche
+        if (!("level" in next)) continue;
+        const { level } = next;
         await prisma.dunningNotice.create({ data: { tenantId: p.tenantId, chargeId: c.id, level, fee: DUNNING_FEE[level] ?? 0 } });
         dunned++;
       }
