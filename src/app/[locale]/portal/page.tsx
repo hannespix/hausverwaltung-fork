@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CrudDialog } from "@/components/crud-dialog";
-import { TextField, TextAreaField } from "@/components/form-fields";
+import { SelectField, TextField, TextAreaField } from "@/components/form-fields";
+import { PhotoField } from "@/components/photo-field";
 import { reportIssue } from "@/server/actions/portal";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 import { PortalEconomics } from "@/components/portal-economics";
@@ -75,7 +76,11 @@ export default async function PortalPage() {
 
   const myTickets = await prisma.ticket.findMany({
     where: { tenantId: user.tenantId, reporterId: user.id },
-    include: { updates: { orderBy: { createdAt: "desc" } } },
+    include: {
+      updates: { orderBy: { createdAt: "desc" } },
+      // eigene Fotos zur Meldung
+      documents: { where: { personId, category: "FOTO" }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } },
+    },
     orderBy: { createdAt: "desc" },
   });
 
@@ -128,7 +133,17 @@ export default async function PortalPage() {
               submitLabel={t("common.create")}
             >
               <TextField name="title" label={t("portal.issueTitle")} />
+              {renters.length > 1 && (
+                <SelectField
+                  name="leaseId"
+                  label={t("portalReport.unit")}
+                  options={[...renters]
+                    .sort((a, b) => b.lease.startDate.getTime() - a.lease.startDate.getTime())
+                    .map((r) => ({ value: r.leaseId, label: `${r.lease.unit.building.property.name} · ${r.lease.unit.label}` }))}
+                />
+              )}
               <TextAreaField name="description" label={t("rentComponent.note")} />
+              <PhotoField />
             </CrudDialog>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -167,6 +182,16 @@ export default async function PortalPage() {
                 {tk.visitAt && tk.status !== "ERLEDIGT" && (
                   <div className="text-xs">
                     {t("portal.visitAt")}: <span className="font-medium">{wallTime(tk.visitAt, df)}</span>
+                  </div>
+                )}
+                {tk.documents.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {tk.documents.map((d) => (
+                      <a key={d.id} href={`/api/documents/${d.id}?inline=1`} target="_blank" rel="noopener noreferrer" aria-label={d.name} title={d.name}>
+                        {/* eslint-disable-next-line @next/next/no-img-element -- geschützte Datei über die eigene API */}
+                        <img src={`/api/documents/${d.id}?inline=1`} alt={d.name} loading="lazy" className="size-16 rounded-md border object-cover text-[10px]" />
+                      </a>
+                    ))}
                   </div>
                 )}
                 {/* Verlauf: Status, Termin, Nachrichten der Verwaltung (#100) */}
