@@ -8,8 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
-import { Clock } from "lucide-react";
-import { TicketDialog, TicketHistoryDialog, ContractorDialog, MaintenanceDialog } from "@/components/ticket-dialogs";
+import { LazyDialog } from "@/components/lazy-dialog";
+import { tablePage, type SearchParams } from "@/lib/table-page";
+import { unitSortKey } from "@/lib/data-table";
+import { loadTicketDialog, loadTicketHistoryDialog } from "@/server/actions/dialogs";
+import { Clock, MessageSquare, Plus } from "lucide-react";
+import { ContractorDialog, MaintenanceDialog } from "@/components/ticket-dialogs";
 import { DeleteButton } from "@/components/delete-button";
 import { LinkedDocs } from "@/components/document-dialog";
 import {
@@ -22,20 +26,23 @@ import {
 import { PhoneLink } from "@/components/phone-link";
 import { Link } from "@/i18n/navigation";
 
-export default async function TicketsPage() {
+export default async function TicketsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const user = await requireUser();
   const t = await getTranslations();
   const locale = await getLocale();
   const df = await getDateLocale(locale);
   const tenantId = user.tenantId;
 
-  const [tickets, contractors, maintenance, properties, units, users] = await Promise.all([
+  const [tickets, contractors, maintenance, properties, sp] = await Promise.all([
+    // schlank: nur was Liste, Suche und Sortierung brauchen; Verlauf und Dokumente (Anzahl) folgen für die sichtbare Seite
     prisma.ticket.findMany({
       where: { tenantId },
-      include: {
-        property: true, unit: true, contractor: true, assignee: true, _count: { select: { documents: true } },
-        // Verlauf (#119): Oberfläche, Portal, REST-API und MCP
-        updates: { orderBy: { createdAt: "desc" }, select: { id: true, createdAt: true, author: true, status: true, visitAt: true, message: true } },
+      select: {
+        id: true, title: true, description: true, category: true, priority: true, status: true, dueDate: true, timeSpentMin: true,
+        propertyId: true, unitId: true,
+        property: { select: { name: true } },
+        unit: { select: { label: true, building: { select: { property: { select: { id: true, name: true } } } } } },
+        assignee: { select: { name: true } },
       },
       orderBy: [{ status: "asc" }, { dueDate: "asc" }, { createdAt: "desc" }],
     }),
@@ -46,20 +53,51 @@ export default async function TicketsPage() {
       orderBy: { nextDue: "asc" },
     }),
     prisma.property.findMany({ where: { tenantId }, orderBy: { createdAt: "asc" }, select: { id: true, name: true } }),
-    prisma.unit.findMany({ where: { tenantId }, include: { building: { include: { property: true } } }, orderBy: { createdAt: "asc" } }),
-    prisma.user.findMany({ where: { tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    searchParams,
   ]);
 
   const propertyOpts = properties.map((p) => ({ value: p.id, label: p.name }));
-  const unitOpts = units.map((u) => ({ value: u.id, label: `${u.building.property.name} · ${u.label}` }));
   const contractorOpts = contractors.map((c) => ({ value: c.id, label: `${c.name} (${c.trade})` }));
-  const userOpts = users.map((u) => ({ value: u.id, label: u.name }));
 
   const now = new Date();
   const prioVariant = (p: string) => (p === "HOCH" ? "destructive" : p === "MITTEL" ? "secondary" : "outline");
   const statusVariant = (s: string) =>
     s === "ERLEDIGT" ? "secondary" : s === "IN_ARBEIT" ? "default" : s === "WARTEND" ? "outline" : "outline";
   const fmtTime = (min: number) => `${Math.floor(min / 60)}h ${min % 60}m`;
+
+  // Objekt und Einheit: mit Einheit gilt deren Objekt
+  const placeOf = (tk: (typeof tickets)[number]) => ({
+    propertyId: tk.unit?.building.property.id ?? tk.propertyId,
+    property: tk.unit?.building.property.name ?? tk.property?.name ?? null,
+    unit: tk.unit?.label ?? null,
+  });
+  const paged = tablePage(
+    tickets.map((tk) => {
+      // Standard: offen → in Arbeit → wartend → erledigt, darin Priorität hoch zuerst, dann Fälligkeit
+      const stRank = ["OFFEN", "IN_ARBEIT", "WARTEND", "ERLEDIGT"].indexOf(tk.status);
+      const prRank = ["NIEDRIG", "MITTEL", "HOCH"].indexOf(tk.priority);
+      const dueKey = tk.dueDate ? tk.dueDate.toISOString().slice(0, 10) : "9999";
+      const place = placeOf(tk);
+      return {
+        sort: { title: tk.title, place: place.property ? unitSortKey(place.property, place.unit ?? "") : null, cat: t(`ticketCategory.${tk.category}`), prio: prRank, status: `${stRank}|${2 - prRank}|${dueKey}`, due: tk.dueDate?.getTime() ?? null, assignee: tk.assignee?.name ?? null, time: tk.timeSpentMin },
+        search: `${tk.title} ${place.property ?? ""} ${place.unit ?? ""} ${tk.description ?? ""} ${t(`ticketCategory.${tk.category}`)} ${t(`ticketStatus.${tk.status}`)} ${tk.assignee?.name ?? ""}`,
+        filter: { status: tk.status, prio: tk.priority, cat: tk.category, property: place.propertyId },
+      };
+    }),
+    sp,
+    { defaultSort: "status:asc" },
+  );
+  const rows = paged.idx.map((i) => tickets[i]);
+  const details = new Map(
+    (await prisma.ticket.findMany({
+      where: { tenantId, id: { in: rows.map((r) => r.id) } },
+      select: {
+        id: true,
+        // updates: Verlauf (#119) aus Oberfläche, Portal, REST-API und MCP
+        _count: { select: { documents: true, updates: true } },
+      },
+    })).map((d) => [d.id, d]),
+  );
 
   return (
     <div className="space-y-6">
@@ -72,7 +110,7 @@ export default async function TicketsPage() {
           <Button variant="outline" size="sm" render={<a href="/api/export/tickets" />}>
             {t("common.exportCsv")}
           </Button>
-          <TicketDialog properties={propertyOpts} units={unitOpts} contractors={contractorOpts} users={userOpts} />
+          <LazyDialog load={loadTicketDialog} trigger={{ label: t("tickets.new"), icon: <Plus className="size-4" />, text: true }} />
         </div>
       </div>
 
@@ -81,11 +119,12 @@ export default async function TicketsPage() {
           {tickets.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("tickets.empty")}</p>
           ) : (
-            <DataTable csvName={t("tickets.title")} defaultSort="status:asc" filters={[{ col: "status", label: t("tickets.status"), options: ["OFFEN", "IN_ARBEIT", "WARTEND", "ERLEDIGT"].map((k) => ({ value: k, label: t(`ticketStatus.${k}`) })) }, { col: "prio", label: t("tickets.priority"), options: ["HOCH", "MITTEL", "NIEDRIG"].map((k) => ({ value: k, label: t(`ticketPriority.${k}`) })) }, { col: "cat", label: t("tickets.category"), options: [...new Set(tickets.map((x) => x.category))].map((k) => ({ value: k, label: t(`ticketCategory.${k}`) })) }]}>
+            <DataTable csvName={t("tickets.title")} defaultSort="status:asc" paged={{ visible: paged.visible, total: paged.total, page: paged.page, pages: paged.pages }} filters={[{ col: "status", label: t("tickets.status"), options: ["OFFEN", "IN_ARBEIT", "WARTEND", "ERLEDIGT"].map((k) => ({ value: k, label: t(`ticketStatus.${k}`) })) }, { col: "prio", label: t("tickets.priority"), options: ["HOCH", "MITTEL", "NIEDRIG"].map((k) => ({ value: k, label: t(`ticketPriority.${k}`) })) }, { col: "property", label: t("tickets.property"), options: propertyOpts }, { col: "cat", label: t("tickets.category"), options: [...new Set(tickets.map((x) => x.category))].map((k) => ({ value: k, label: t(`ticketCategory.${k}`) })) }]}>
 <Table>
               <TableHeader>
                 <TableRow>
                   <SortHead col="title">{t("fields.name")}</SortHead>
+                  <SortHead col="place">{t("ticketList.place")}</SortHead>
                   <SortHead col="cat">{t("tickets.category")}</SortHead>
                   <SortHead col="prio" firstDir="desc">{t("tickets.priority")}</SortHead>
                   <SortHead col="status">{t("tickets.status")}</SortHead>
@@ -95,16 +134,28 @@ export default async function TicketsPage() {
                   <SortHead csv={false} className="w-32 text-right">{t("common.actions")}</SortHead>
                 </TableRow>
               </TableHeader>
-              <DataBody colSpan={8}>
-                {tickets.map((tk) => {
+              <DataBody colSpan={9}>
+                {rows.map((tk) => {
+                  const place = placeOf(tk);
+                  const detail = details.get(tk.id);
                   const overdue = tk.dueDate && tk.dueDate < now && tk.status !== "ERLEDIGT";
-                  // Standard: offen → in Arbeit → wartend → erledigt, darin Priorität hoch zuerst, dann Fälligkeit
-                  const stRank = ["OFFEN", "IN_ARBEIT", "WARTEND", "ERLEDIGT"].indexOf(tk.status);
-                  const prRank = ["NIEDRIG", "MITTEL", "HOCH"].indexOf(tk.priority);
-                  const dueKey = tk.dueDate ? tk.dueDate.toISOString().slice(0, 10) : "9999";
                   return (
-                    <DataRow key={tk.id} sort={{ title: tk.title, cat: t(`ticketCategory.${tk.category}`), prio: prRank, status: `${stRank}|${2 - prRank}|${dueKey}`, due: tk.dueDate?.getTime() ?? null, assignee: tk.assignee?.name ?? null, time: tk.timeSpentMin }} search={`${tk.title} ${tk.description ?? ""} ${t(`ticketCategory.${tk.category}`)} ${t(`ticketStatus.${tk.status}`)} ${tk.assignee?.name ?? ""}`} filter={{ status: tk.status, prio: tk.priority, cat: tk.category }}>
-                      <TableCell className="font-medium">{tk.title}</TableCell>
+                    <DataRow key={tk.id} sort={{}}>
+                      <TableCell className="min-w-48 font-medium whitespace-normal">
+                        <Link href={`/tickets/${tk.id}`} className="hover:underline">
+                          {tk.title}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="min-w-40 whitespace-normal">
+                        {place.property ? (
+                          <>
+                            <Link href={`/properties/${place.propertyId}`} className="hover:underline">{place.property}</Link>
+                            {tk.unitId && <> · <Link href={`/units/${tk.unitId}`} className="hover:underline">{place.unit}</Link></>}
+                          </>
+                        ) : (
+                          <span className="text-muted-foreground">{t("ticketList.noPlace")}</span>
+                        )}
+                      </TableCell>
                       <TableCell className="text-muted-foreground">{t(`ticketCategory.${tk.category}`)}</TableCell>
                       <TableCell>
                         <Badge variant={prioVariant(tk.priority)}>{t(`ticketPriority.${tk.priority}`)}</Badge>
@@ -124,10 +175,10 @@ export default async function TicketsPage() {
                           {/* Fotos, Kostenvoranschläge, Rechnungen am Ticket (#99) */}
                           <LinkedDocs
                             link={`ticket:${tk.id}`}
-                            count={tk._count.documents}
+                            count={detail?._count.documents ?? 0}
                             preset={{ propertyId: tk.propertyId, unitId: tk.unitId }}
                           />
-                          <TicketHistoryDialog ticketId={tk.id} title={tk.title} hasReporter={!!tk.reporterId} updates={tk.updates} />
+                          <LazyDialog load={loadTicketHistoryDialog} id={tk.id} trigger={{ label: t("tickets.history"), icon: <MessageSquare className="size-4" />, count: detail?._count.updates }} />
                           {/* Zeit erfassen: +15 min Schnellbuchung */}
                           <form action={addTicketTime}>
                             <input type="hidden" name="id" value={tk.id} />
@@ -136,28 +187,7 @@ export default async function TicketsPage() {
                               <Clock className="size-4" />
                             </Button>
                           </form>
-                          <TicketDialog
-                            properties={propertyOpts}
-                            units={unitOpts}
-                            contractors={contractorOpts}
-                            users={userOpts}
-                            ticket={{
-                              id: tk.id,
-                              title: tk.title,
-                              description: tk.description,
-                              category: tk.category,
-                              priority: tk.priority,
-                              status: tk.status,
-                              propertyId: tk.propertyId,
-                              unitId: tk.unitId,
-                              contractorId: tk.contractorId,
-                              assigneeId: tk.assigneeId,
-                              dueDate: tk.dueDate,
-                              reminderDate: tk.reminderDate,
-                              visitAt: tk.visitAt,
-                              hasReporter: !!tk.reporterId,
-                            }}
-                          />
+                          <LazyDialog load={loadTicketDialog} id={tk.id} />
                           <DeleteButton action={deleteTicket} id={tk.id} />
                         </div>
                       </TableCell>

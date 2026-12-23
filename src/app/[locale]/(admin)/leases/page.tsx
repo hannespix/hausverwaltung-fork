@@ -3,7 +3,7 @@ import { getTranslations, getLocale } from "next-intl/server";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 import { requireUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
-import { Download } from "lucide-react";
+import { Download, Plus, Wallet } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { money, date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
@@ -11,50 +11,33 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import { LeaseDialog } from "@/components/lease-dialogs";
+import { LazyDialog } from "@/components/lazy-dialog";
+import { loadLeaseDialog, loadLeasePaymentDialog } from "@/server/actions/dialogs";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { unitSortKey } from "@/lib/data-table";
+import { tablePage, type SearchParams } from "@/lib/table-page";
 import { DeleteButton } from "@/components/delete-button";
 import { deleteLease } from "@/server/actions/leases";
 
-export default async function LeasesPage() {
+export default async function LeasesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const user = await requireUser();
   const t = await getTranslations();
   const locale = await getLocale();
   const currency = await getTenantCurrency(user.tenantId);
   const df = await getDateLocale(locale);
 
-  const [leases, units, persons, customDefs] = await Promise.all([
-    prisma.lease.findMany({
-      where: { tenantId: user.tenantId },
-      include: {
-        unit: { include: { building: { include: { property: true } } } },
-        renters: { include: { person: true } },
-        components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } },
-      },
-      orderBy: { startDate: "desc" },
-    }),
-    prisma.unit.findMany({
-      where: { tenantId: user.tenantId },
-      include: { building: { include: { property: true } } },
-      orderBy: { createdAt: "asc" },
-    }),
-    prisma.person.findMany({
-      where: { tenantId: user.tenantId },
-      orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
-    }),
-    prisma.customFieldDef.findMany({
-      where: { tenantId: user.tenantId, entity: "LEASE" },
-      orderBy: { createdAt: "asc" },
-      select: { key: true, label: true },
-    }),
-  ]);
+  const sp = await searchParams;
 
-  const unitOpts = units.map((u) => ({
-    value: u.id,
-    label: `${u.building.property.name} · ${u.building.name} · ${u.label}`,
-  }));
-  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` }));
+  const leases = await prisma.lease.findMany({
+    where: { tenantId: user.tenantId },
+    select: {
+      id: true, startDate: true, endDate: true, rentCold: true, paymentReference: true,
+      unit: { select: { label: true, building: { select: { property: { select: { id: true, name: true } } } } } },
+      renters: { select: { person: { select: { firstName: true, lastName: true } } } },
+      components: { select: { type: true, amount: true, effectiveDate: true, endDate: true } },
+    },
+    orderBy: { startDate: "desc" },
+  });
 
   const now = new Date();
   const statusOf = (l: (typeof leases)[number]) => {
@@ -64,6 +47,27 @@ export default async function LeasesPage() {
   };
   const warm = (l: (typeof leases)[number]) =>
     Number(l.rentCold) + recurringComponentAmountAt(l.components, now);
+  const unitLabelOf = (l: (typeof leases)[number]) => `${l.unit.building.property.name} · ${l.unit.label}`;
+  const tenantsOf = (l: (typeof leases)[number]) => l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ");
+
+  // Suche, Filter, Sortierung und Blättern auf dem Server; nur die Zeilen der Seite gehen an den Browser
+  const data = leases.map((l) => {
+    const status = statusOf(l).key;
+    return {
+      sort: {
+        unit: unitSortKey(l.unit.building.property.name, l.unit.label),
+        tenant: l.renters.map((r) => `${r.person.lastName} ${r.person.firstName}`).join(", "),
+        cold: Number(l.rentCold),
+        warm: warm(l),
+        start: l.startDate.getTime(),
+        end: l.endDate ? l.endDate.getTime() : null,
+        status: ["active", "future", "ended"].indexOf(status),
+      },
+      search: `${unitLabelOf(l)} ${tenantsOf(l)} ${l.paymentReference ?? ""}`,
+      filter: { status, property: l.unit.building.property.id },
+    };
+  });
+  const paged = tablePage(data, sp, { defaultSort: "start:desc", filterDefaults: { status: "active" } });
 
   return (
     <div className="space-y-6">
@@ -77,7 +81,7 @@ export default async function LeasesPage() {
             <Download className="size-4" />
             {t("common.exportCsv")}
           </Button>
-          <LeaseDialog units={unitOpts} persons={personOpts} customDefs={customDefs} />
+          <LazyDialog load={loadLeaseDialog} trigger={{ label: t("leases.new"), icon: <Plus className="size-4" />, text: true }} />
         </div>
       </div>
 
@@ -88,6 +92,7 @@ export default async function LeasesPage() {
           ) : (
             <DataTable
               csvName={t("leases.title")}
+              paged={{ visible: paged.visible, total: paged.total, page: paged.page, pages: paged.pages }}
               defaultSort="start:desc"
               filters={[
                 {
@@ -120,25 +125,13 @@ export default async function LeasesPage() {
                 </TableRow>
               </TableHeader>
               <DataBody colSpan={8}>
-                {leases.map((l) => {
+                {paged.idx.map((i) => {
+                  const l = leases[i];
                   const st = statusOf(l);
-                  const unitLabel = `${l.unit.building.property.name} · ${l.unit.label}`;
-                  const tenants = l.renters.map((r) => `${r.person.firstName} ${r.person.lastName}`.trim()).join(", ");
+                  const unitLabel = unitLabelOf(l);
+                  const tenants = tenantsOf(l);
                   return (
-                    <DataRow
-                      key={l.id}
-                      sort={{
-                        unit: unitSortKey(l.unit.building.property.name, l.unit.label),
-                        tenant: l.renters.map((r) => `${r.person.lastName} ${r.person.firstName}`).join(", "),
-                        cold: Number(l.rentCold),
-                        warm: warm(l),
-                        start: l.startDate.getTime(),
-                        end: l.endDate ? l.endDate.getTime() : null,
-                        status: ["active", "future", "ended"].indexOf(st.key),
-                      }}
-                      search={`${unitLabel} ${tenants} ${l.paymentReference ?? ""}`}
-                      filter={{ status: st.key, property: l.unit.building.property.id }}
-                    >
+                    <DataRow key={l.id} sort={{}}>
                       <TableCell className="font-medium">
                         <Link href={`/leases/${l.id}`} className="hover:underline">
                           {unitLabel}
@@ -156,21 +149,8 @@ export default async function LeasesPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-1">
-                          <LeaseDialog
-                            units={unitOpts}
-                            customDefs={customDefs}
-                            lease={{
-                              id: l.id,
-                              unitId: l.unitId,
-                              startDate: l.startDate,
-                              endDate: l.endDate,
-                              rentCold: String(l.rentCold),
-                              personCount: l.personCount,
-                              noticePeriodM: l.noticePeriodM,
-                              paymentReference: l.paymentReference,
-                              custom: (l.custom as Record<string, string>) ?? {},
-                            }}
-                          />
+                          <LazyDialog load={loadLeasePaymentDialog} id={l.id} trigger={{ label: t("leasePayment.record"), icon: <Wallet className="size-4" /> }} />
+                          <LazyDialog load={loadLeaseDialog} id={l.id} />
                           <DeleteButton action={deleteLease} id={l.id} />
                         </div>
                       </TableCell>

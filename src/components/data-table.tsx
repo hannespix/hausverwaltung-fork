@@ -15,10 +15,11 @@ import {
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Download, Search, X } from "lucide-react";
 import { TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { PagedInfo } from "@/lib/table-page";
 import {
   applyTableQuery,
   nextSort,
@@ -73,9 +74,15 @@ export function DataTable({
   search = true,
   csvName,
   defaultSort,
-  server = false,
+  server: serverSort = false,
+  paged,
   children,
 }: {
+  /**
+   * Lange Listen (lib/table-page): Suche, Filter, Sortierung und Blättern laufen über die URL auf dem Server,
+   * die Seite rendert nur die Zeilen der aktuellen Seite.
+   */
+  paged?: PagedInfo;
   /**
    * Sortierung übernimmt der Server (lange Listen mit Blättern): Klick auf einen Spaltenkopf lädt die Seite
    * mit ?sort=… neu und springt auf Seite 1; die Tabelle ordnet selbst nichts um. Suche und Filter dann aus.
@@ -93,6 +100,8 @@ export function DataTable({
   children: ReactNode;
 }) {
   const t = useTranslations("table");
+  const tp = useTranslations("paging");
+  const server = serverSort || !!paged;
   const params = useSearchParams();
   const pathname = usePathname();
   const def = useMemo(() => parseSort(defaultSort), [defaultSort]);
@@ -112,6 +121,16 @@ export function DataTable({
     return { ...q, sort: q.sort ?? def, filters: withFilterDefaults(q.filters, JSON.parse(defaultsKey) as Record<string, string>) };
   }, [qs, id, def, defaultsKey]);
   const [text, setText] = useState(query.q);
+  // Ändert sich die Suche in der URL von außen (Link, Zurück-Taste), folgt das Suchfeld. Selbst abgeschickte Werte
+  // (sent) überschreiben die Eingabe nicht, auch wenn die Antwort des Servers erst nach dem Weitertippen kommt.
+  const [seenQ, setSeenQ] = useState(query.q);
+  const [sent, setSent] = useState<string[]>([]);
+  if (query.q !== seenQ) {
+    setSeenQ(query.q);
+    const own = sent.indexOf(query.q);
+    setSent(sent.slice(own + 1));
+    if (own < 0) setText(query.q);
+  }
   const [counts, setCountsState] = useState<{ visible: number; total: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -136,20 +155,34 @@ export function DataTable({
     [id, pathname, def, server, router],
   );
 
-  // Suche verzögert in die URL schreiben, damit Tippen flüssig bleibt.
+  // Suche verzögert in die URL schreiben, damit Tippen flüssig bleibt. Seitenweise Listen fragen dabei den Server;
+  // dort zählen Leerzeichen am Rand nicht als neue Suche.
+  const isPaged = !!paged;
+  const wanted = isPaged ? text.trim() : text;
   useEffect(() => {
-    if (text === query.q) return;
-    const h = setTimeout(() => update({ q: text }), 200);
+    if (wanted === query.q) return;
+    const h = setTimeout(() => {
+      setSent((s) => [...s, wanted]);
+      update({ q: wanted });
+    }, isPaged ? 350 : 200);
     return () => clearTimeout(h);
-  }, [text, query.q, update]);
+  }, [wanted, query.q, update, isPaged]);
 
   const setCounts = useCallback((visible: number, total: number) => {
     setCountsState((c) => (c && c.visible === visible && c.total === total ? c : { visible, total }));
   }, []);
 
   // Export der sichtbaren Zeilen so, wie sie angezeigt werden (Text der Zellen, ohne Aktionsspalten).
-  const exportCsv = () => {
-    const table = box.current?.querySelector("table");
+  const exportCsv = async () => {
+    let table = box.current?.querySelector("table");
+    if (paged && paged.pages > 1) {
+      // Seitenweise Liste: alle Treffer mit denselben Filtern noch einmal vom Server holen
+      const all = new URLSearchParams(window.location.search);
+      all.delete("page");
+      all.set("all", "1");
+      const html = await fetch(`${pathname}?${all}`).then((r) => (r.ok ? r.text() : ""));
+      table = new DOMParser().parseFromString(html, "text/html").querySelector<HTMLTableElement>("[data-paged] table");
+    }
     if (!table) return;
     const heads = [...table.querySelectorAll("thead th")];
     const keep = (_: Element, i: number) => heads[i]?.getAttribute("data-csv") !== "false";
@@ -168,15 +201,23 @@ export function DataTable({
   const active = !!query.q || Object.values(query.filters).some(Boolean);
   // Zurücksetzen nur, wenn etwas vom Standard abweicht (Vorauswahl zählt nicht)
   const changed = !!query.q || filters.some((f) => (query.filters[f.col] ?? "") !== (f.defaultValue ?? ""));
-  const showToolbar = !server && (search || filters.length > 0 || !!csvName);
+  const showToolbar = !serverSort && (search || filters.length > 0 || !!csvName);
+
+  const shown = paged ?? counts;
+  const goPage = (p: number) => {
+    const next = new URLSearchParams(window.location.search);
+    if (p > 1) next.set("page", String(p));
+    else next.delete("page");
+    router.push(next.toString() ? `${pathname}?${next}` : pathname);
+  };
 
   return (
     <TableCtx.Provider value={{ query, defaultSort: def, server, update, setCounts }}>
-      <div ref={box}>
+      <div ref={box} className="data-cards" data-paged={paged ? "" : undefined}>
         {showToolbar && (
           <div className="flex flex-wrap items-center gap-2 border-b p-2">
             {search && (
-              <div className="relative">
+              <div className="relative max-sm:w-full">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <input
                   type="search"
@@ -184,7 +225,7 @@ export function DataTable({
                   onChange={(e) => setText(e.target.value)}
                   placeholder={t("search")}
                   aria-label={t("search")}
-                  className="h-8 w-56 rounded-lg border border-input bg-transparent pl-8 pr-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+                  className="h-8 w-56 max-sm:w-full rounded-lg border border-input bg-transparent pl-8 pr-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
                 />
               </div>
             )}
@@ -218,7 +259,7 @@ export function DataTable({
               </Button>
             )}
             <span className="ml-auto text-xs text-muted-foreground" aria-live="polite">
-              {counts && (active ? t("countFiltered", counts) : t("count", { total: counts.total }))}
+              {shown && (active ? t("countFiltered", { visible: shown.visible, total: shown.total }) : t("count", { total: shown.total }))}
             </span>
             {csvName && (
               <Button variant="outline" size="sm" onClick={exportCsv} title={t("csvHint")}>
@@ -229,6 +270,19 @@ export function DataTable({
           </div>
         )}
         {children}
+        {paged && paged.pages > 1 && (
+          <nav className="flex items-center justify-between gap-2 border-t p-2 text-sm text-muted-foreground" aria-label={tp("label")}>
+            <span>{tp("pageOf", { page: paged.page, pages: paged.pages })}</span>
+            <div className="flex gap-1">
+              <Button variant="outline" size="icon" disabled={paged.page <= 1} onClick={() => goPage(paged.page - 1)} aria-label={tp("prev")} title={tp("prev")}>
+                <ChevronLeft className="size-4" />
+              </Button>
+              <Button variant="outline" size="icon" disabled={paged.page >= paged.pages} onClick={() => goPage(paged.page + 1)} aria-label={tp("next")} title={tp("next")}>
+                <ChevronRight className="size-4" />
+              </Button>
+            </div>
+          </nav>
+        )}
       </div>
     </TableCtx.Provider>
   );
@@ -317,8 +371,25 @@ export function DataBody({ colSpan, children }: { colSpan: number; children: Rea
 
   useEffect(() => setCounts(order.length, rows.length), [order.length, rows.length, setCounts]);
 
+  // Am Handy stehen die Zeilen als Karten (globals.css, .data-cards): Spaltenname je Zelle für die Beschriftung,
+  // Aktionsspalten (csv={false}) ohne Namen in eigener Zeile.
+  const body = useRef<HTMLTableSectionElement>(null);
+  useEffect(() => {
+    const table = body.current?.closest("table");
+    const heads = [...(table?.querySelectorAll("thead th") ?? [])].map((h) => ({ label: h.textContent?.trim() ?? "", actions: h.getAttribute("data-csv") === "false" }));
+    for (const tr of table?.querySelectorAll("tr[data-row], tfoot tr") ?? []) {
+      let col = 0;
+      for (const td of tr.children) {
+        const head = heads[col];
+        if (td.getAttribute("data-label") !== head?.label) td.setAttribute("data-label", head?.label ?? "");
+        td.toggleAttribute("data-actions", !!head?.actions);
+        col += (td as HTMLTableCellElement).colSpan || 1;
+      }
+    }
+  });
+
   return (
-    <tbody data-slot="table-body" className="[&_tr:last-child]:border-0">
+    <tbody ref={body} data-slot="table-body" className="[&_tr:last-child]:border-0">
       {order.map((i) => rows[i])}
       {order.length === 0 && rows.length > 0 && (
         <TableRow>

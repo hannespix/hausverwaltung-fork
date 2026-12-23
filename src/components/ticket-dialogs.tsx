@@ -3,6 +3,8 @@ import { getTranslations } from "next-intl/server";
 import { Button } from "@/components/ui/button";
 import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, SelectField, TextAreaField } from "@/components/form-fields";
+import { PlacePicker } from "@/components/place-picker";
+import type { Place } from "@/server/actions/search";
 import {
   createTicket,
   updateTicket,
@@ -43,16 +45,15 @@ type TicketData = {
 const dtLocal = (d?: Date | null) => (d ? d.toISOString().slice(0, 16) : undefined);
 
 export async function TicketDialog({
-  properties,
-  units,
   contractors,
   users,
   ticket,
+  place,
 }: {
-  properties: Opt[];
-  units: Opt[];
   contractors: Opt[];
   users: Opt[];
+  /** gewähltes Objekt samt Einheit, bei neuem Vorgang z. B. vorbelegt */
+  place?: Place | null;
   ticket?: TicketData;
 }) {
   const t = await getTranslations();
@@ -82,6 +83,7 @@ export async function TicketDialog({
     >
       {edit && <input type="hidden" name="id" value={ticket!.id} />}
       <TextField name="title" label={t("fields.name")} defaultValue={ticket?.title} />
+      <PlacePicker defaultPlace={place} />
       <TextAreaField name="description" label={t("rentComponent.note")} defaultValue={ticket?.description ?? undefined} />
       <div className="grid grid-cols-2 gap-4">
         <SelectField name="category" label={t("tickets.category")} defaultValue={ticket?.category ?? "SONSTIGES"} options={catOpts} />
@@ -104,8 +106,6 @@ export async function TicketDialog({
         </>
       )}
       <SelectField name="assigneeId" label={t("tickets.assignee")} defaultValue={ticket?.assigneeId ?? ""} options={none(users, t("tickets.unassigned"))} />
-      <SelectField name="propertyId" label={t("tickets.property")} defaultValue={ticket?.propertyId ?? ""} options={none(properties, t("common.none"))} />
-      <SelectField name="unitId" label={t("tickets.unit")} defaultValue={ticket?.unitId ?? ""} options={none(units, t("common.none"))} />
       <SelectField name="contractorId" label={t("tickets.contractor")} defaultValue={ticket?.contractorId ?? ""} options={none(contractors, t("tickets.unassigned"))} />
     </CrudDialog>
   );
