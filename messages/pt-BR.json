@@ -354,6 +354,32 @@
     "noPreview": "Não há prévia para este formato. Baixe o arquivo.",
     "newTab": "Abrir em nova aba"
   },
+  "sepa": {
+    "title": "Cobrança por débito direto",
+    "settings": "Dados do credor",
+    "creditorId": "Identificador do credor",
+    "creditorIdHint": "Emitido gratuitamente pelo Deutsche Bundesbank, por exemplo DE98ZZZ09999999999.",
+    "account": "Conta para a cobrança",
+    "creditorName": "Nome do credor",
+    "creditorNameHint": "Deixe em branco se for o nome da administradora.",
+    "incomplete": "Ainda faltam dados para o arquivo de débito direto:",
+    "preview": "Vencidos em {date}: {count, plural, one {# débito} other {# débitos}} no total de {total}.",
+    "date": "Data da cobrança",
+    "download": "Arquivo para o banco (pain.008)",
+    "hint": "Contém o que vence até a data da cobrança e ainda está em aberto, um mandato por contrato. A cobrança continua em aberto até o pagamento ser lançado: não envie o arquivo de novo antes disso.",
+    "badDate": "A data da cobrança deve ser um dia útil bancário a partir de amanhã.",
+    "nothing": "Não há cobrança em aberto vencida até esse dia com mandato válido.",
+    "skipped": "Não incluídos:",
+    "problem": {
+      "creditorId": "O identificador do credor está ausente ou é inválido",
+      "creditorIban": "Falta uma conta com IBAN válido",
+      "creditorName": "Falta o nome do credor"
+    },
+    "skip": {
+      "iban": "O IBAN do mandato é inválido",
+      "signed": "Falta a referência ou a assinatura do mandato"
+    }
+  },
   "fields": {
     "name": "Nome",
     "street": "Rua",

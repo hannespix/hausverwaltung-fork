@@ -354,6 +354,32 @@
     "noPreview": "Für dieses Format gibt es keine Vorschau. Bitte herunterladen.",
     "newTab": "In neuem Tab öffnen"
   },
+  "sepa": {
+    "title": "Lastschrifteinzug",
+    "settings": "Gläubigerangaben",
+    "creditorId": "Gläubiger-Identifikationsnummer",
+    "creditorIdHint": "Vergibt die Deutsche Bundesbank kostenlos, z. B. DE98ZZZ09999999999.",
+    "account": "Konto für den Einzug",
+    "creditorName": "Name des Gläubigers",
+    "creditorNameHint": "Leer lassen, wenn er dem Namen der Hausverwaltung entspricht.",
+    "incomplete": "Für die Lastschriftdatei fehlen noch Angaben:",
+    "preview": "Zum {date} fällig: {count, plural, one {# Lastschrift} other {# Lastschriften}} über zusammen {total}.",
+    "date": "Einzugstag",
+    "download": "Datei für die Bank (pain.008)",
+    "hint": "Enthalten ist, was bis zum Einzugstag fällig und noch offen ist, je Mietvertrag über ein Mandat. Offen bleibt eine Forderung, bis die Zahlung gebucht ist: Die Datei bis dahin nicht noch einmal einreichen.",
+    "badDate": "Der Einzugstag muss ein Bankarbeitstag ab morgen sein.",
+    "nothing": "Zu diesem Tag gibt es keine fällige offene Forderung mit gültigem Mandat.",
+    "skipped": "Nicht enthalten:",
+    "problem": {
+      "creditorId": "Gläubiger-Identifikationsnummer fehlt oder ist ungültig",
+      "creditorIban": "Konto mit gültiger IBAN fehlt",
+      "creditorName": "Name des Gläubigers fehlt"
+    },
+    "skip": {
+      "iban": "IBAN im Mandat ist ungültig",
+      "signed": "Mandatsreferenz oder Unterschrift fehlt"
+    }
+  },
   "fields": {
     "name": "Name",
     "street": "Straße",

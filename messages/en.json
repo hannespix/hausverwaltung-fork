@@ -354,6 +354,32 @@
     "noPreview": "No preview for this format. Please download the file.",
     "newTab": "Open in new tab"
   },
+  "sepa": {
+    "title": "Direct debit collection",
+    "settings": "Creditor details",
+    "creditorId": "Creditor identifier",
+    "creditorIdHint": "Issued free of charge by the Deutsche Bundesbank, e.g. DE98ZZZ09999999999.",
+    "account": "Account to collect into",
+    "creditorName": "Creditor name",
+    "creditorNameHint": "Leave empty if it is the name of the property management.",
+    "incomplete": "Details are still missing for the direct debit file:",
+    "preview": "Due on {date}: {count, plural, one {# direct debit} other {# direct debits}} totalling {total}.",
+    "date": "Collection date",
+    "download": "File for the bank (pain.008)",
+    "hint": "Contains everything due and still open by the collection date, one mandate per lease. A charge stays open until the payment is booked: do not submit the file again before then.",
+    "badDate": "The collection date must be a banking day from tomorrow on.",
+    "nothing": "There is no open charge due by that day with a valid mandate.",
+    "skipped": "Not included:",
+    "problem": {
+      "creditorId": "Creditor identifier is missing or invalid",
+      "creditorIban": "Account with a valid IBAN is missing",
+      "creditorName": "Creditor name is missing"
+    },
+    "skip": {
+      "iban": "IBAN in the mandate is invalid",
+      "signed": "Mandate reference or signature is missing"
+    }
+  },
   "fields": {
     "name": "Name",
     "street": "Street",

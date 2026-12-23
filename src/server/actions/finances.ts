@@ -15,6 +15,7 @@ import {
 } from "@/lib/schemas";
 import { importCamtStatement } from "@/lib/bank-booking";
 import { assignPayment, assignToCharge, editPayment, deletePayment as removePayment } from "@/lib/payment-edit";
+import { isValidIban } from "@/lib/sepa-debit";
 import { ensureDefaultAccounts } from "@/lib/accounts";
 import { chargeMonth } from "@/lib/api-ops";
 import { audit } from "@/lib/audit";
@@ -184,6 +185,7 @@ export async function createMandate(_p: ActionState, fd: FormData): Promise<Acti
   if (!r.success) return fail(r.error.issues[0]?.message);
   const p = await prisma.person.findFirst({ where: { id: r.data.personId, tenantId: user.tenantId }, select: { id: true } });
   if (!p) return fail("Person nicht gefunden");
+  if (!isValidIban(r.data.iban)) return fail("IBAN ist ungültig");
   await prisma.sepaMandate.create({ data: { ...r.data, tenantId: user.tenantId } });
   return done();
 }

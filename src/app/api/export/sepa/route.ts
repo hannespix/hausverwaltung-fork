@@ -1,68 +1,52 @@
+import { getTranslations } from "next-intl/server";
 import { supportsEuroExports } from "@/lib/currency";
 import { auth } from "@/auth";
 import { actingTenantId } from "@/lib/acting-tenant";
-import { prisma } from "@/lib/prisma";
-import { roleAllows } from "@/lib/rbac";
-import { toPain008, type SepaEntry } from "@/lib/adapters/sepa";
+import { roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { toPain008 } from "@/lib/adapters/sepa";
+import { creditorProblems, parseCollectionDate } from "@/lib/sepa-debit";
+import { loadCreditor, loadDebitPlan } from "@/server/sepa";
 
-export async function GET() {
+// Lastschriftdatei zum Einzugstag (?date=YYYY-MM-DD). Fehlen Angaben, kommt eine Meldung statt einer Datei,
+// die die Bank ablehnt.
+export async function GET(req: Request) {
   const session = await auth();
   if (!session?.user) return new Response("Unauthorized", { status: 401 });
-  if (!roleAllows(session.user.role, ["VERWALTER", "BUCHHALTUNG"]))
-    return new Response("Forbidden", { status: 403 });
+  if (!roleAllows(session.user.role, WRITE_ROLES)) return new Response("Forbidden", { status: 403 });
 
-  const tenantId = (await actingTenantId(session.user));
-  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
-
-  if (!tenant || !supportsEuroExports(tenant.currency)) {
+  const tenantId = await actingTenantId(session.user);
+  const creditor = await loadCreditor(tenantId);
+  if (!creditor || !supportsEuroExports(creditor.currency)) {
     return new Response("SEPA export is available only for EUR", { status: 403 });
   }
 
-  const mandates = await prisma.sepaMandate.findMany({
-    where: { tenantId, active: true },
-    include: {
-      person: {
-        include: {
-          renters: {
-            include: { lease: { include: { charges: { include: { payments: { select: { amount: true } } } } } } },
-          },
-        },
-      },
-    },
-  });
+  const query = new URL(req.url).searchParams;
+  const locale = query.get("locale");
+  const t = await getTranslations({ locale: locale === "en" || locale === "pt-BR" ? locale : "de", namespace: "sepa" });
+  const refuse = (lines: string[]) => new Response(lines.join("\n"), { status: 409, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
-  const entries: SepaEntry[] = [];
-  for (const m of mandates) {
-    let open = 0;
-    for (const r of m.person.renters) {
-      for (const c of r.lease.charges) {
-        open += Number(c.amount) - c.payments.reduce((a, p) => a + Number(p.amount), 0);
-      }
-    }
-    open = Math.round(open * 100) / 100;
-    if (open > 0) {
-      entries.push({
-        mandateRef: m.mandateRef,
-        iban: m.iban,
-        debtorName: `${m.person.firstName} ${m.person.lastName}`.trim(),
-        amount: open,
-        reference: `Einzug ${tenant?.name ?? "HaVeWa"}`,
-      });
-    }
-  }
+  const missing = creditorProblems(creditor);
+  if (missing.length) return refuse([t("incomplete"), ...missing.map((m) => `- ${t(`problem.${m}`)}`)]);
+  const now = new Date();
+  const date = parseCollectionDate(query.get("date"), now);
+  if (!date) return refuse([t("badDate")]);
+  const { entries } = await loadDebitPlan(tenantId, date, now);
+  if (!entries.length) return refuse([t("nothing")]);
 
+  const day = date.toISOString().slice(0, 10);
+  const stamp = now.toISOString().slice(0, 19);
   const xml = toPain008(entries, {
-    creditorName: tenant?.name ?? "HaVeWa",
-    creditorIban: "DE00000000000000000000",
-    creditorId: "DE00ZZZ00000000000",
-    msgId: `HAVEWA-${Date.now()}`,
-    createdAt: new Date().toISOString(),
+    creditorName: creditor.name,
+    creditorIban: creditor.iban,
+    creditorId: creditor.id,
+    msgId: `HAVEWA-${stamp.replace(/\D/g, "")}`,
+    createdAt: stamp,
+    collectionDate: day,
   });
-
   return new Response(xml, {
     headers: {
       "Content-Type": "application/xml; charset=utf-8",
-      "Content-Disposition": `attachment; filename="sepa-lastschrift.xml"`,
+      "Content-Disposition": `attachment; filename="sepa-lastschrift-${day}.xml"`,
     },
   });
 }

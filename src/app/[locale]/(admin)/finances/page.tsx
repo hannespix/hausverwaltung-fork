@@ -31,6 +31,7 @@ import { DunningDialog } from "@/components/dunning-dialog";
 import { configuredProviders } from "@/server/letters";
 import { PaymentEditDialog } from "@/components/payment-dialog-edit";
 import { summarizeTransactions, txnWhere, type TxnFilter } from "@/lib/transactions";
+import { SepaDebitCard } from "@/components/sepa-debit-card";
 import { deleteCharge, deleteAccount, deleteMandate, deletePayment, seedDefaultAccounts } from "@/server/actions/finances";
 import { deleteBankLink } from "@/server/actions/banking";
 import { PartnerAssignDialog, partnerOptions } from "@/components/property-partners";
@@ -679,6 +680,7 @@ export default async function FinancesPage({
             )}
           </CardContent>
         </Card>
+        <SepaDebitCard />
         </>
       )}
       {tab === "io" && (
@@ -696,7 +698,7 @@ export default async function FinancesPage({
                   <Download className="size-4" />
                   {t("finances.datevExport")}
                 </Button>
-                <Button size="sm" variant="outline" render={<a href="/api/export/sepa" />}>
+                <Button size="sm" variant="outline" render={<Link href="/finances?tab=mandates" />}>
                   <Download className="size-4" />
                   {t("finances.sepaExport")}
                 </Button>
