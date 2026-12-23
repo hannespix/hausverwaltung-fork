@@ -27,7 +27,7 @@ export async function syncLink(tenantId: string, linkId: string, conn: eb.Connec
   const raw = await eb.getTransactions(conn, link.accountUid, from.toISOString().slice(0, 10));
 
   // Offene Sollstellungen für Auto-Zuordnung (wie camt.053-Import: Betrag und Zahler müssen passen).
-  const [open, rules] = await Promise.all([openCharges(tenantId), partialRules(tenantId)]);
+  const [open, rules] = await Promise.all([openCharges(tenantId, { payers: true }), partialRules(tenantId)]);
   const startedAt = new Date();
 
   // Buchungen, die auf anderem Weg ins Konto kamen (camt-Datei, Altimport, manuell), tragen keine

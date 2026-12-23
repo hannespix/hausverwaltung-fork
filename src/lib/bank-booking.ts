@@ -107,20 +107,21 @@ const contracts = (list: OpenCharge[]) => new Set(list.map(contractOf)).size;
 const isExact = (o: OpenCharge, amount: number) => Math.abs(o.open - amount) < 0.005;
 
 /**
- * Offene Sollstellungen, die zum Zahler gehören, nach der sichersten Angabe: Zahlungskennung, sonst IBAN, sonst Name
+ * Sollstellungen, die zum Zahler gehören, nach der sichersten Angabe: Zahlungskennung, sonst IBAN, sonst Name
  * (voller Name vor bloßem Nachnamen). Nennt die Buchung eine Kennung oder bekannte IBAN, zählt ein nur dem Namen
- * nach passender anderer Vertrag nicht mehr. Ob das Ergebnis eindeutig ist, prüft der Aufrufer.
+ * nach passender anderer Vertrag nicht mehr. Bezahlte (open 0) zählen mit: Hat Bernd Müller schon bezahlt, geht seine
+ * zweite Zahlung nicht an Hans Müller. Der bloße Nachname gilt nur, wenn ihn genau ein Vertrag hat.
  */
 function candidates(open: OpenCharge[], e: Incoming): OpenCharge[] {
-  const due = open.filter((o) => o.open > 0);
+  const byName = (o: OpenCharge) => o.payers.some((p) => nameMatches(p, e.counterparty));
   for (const fits of [
     (o: OpenCharge) => referenceMatches(o.paymentReference, e.reference),
     (o: OpenCharge) => o.payers.some((p) => ibanMatches(p, e.counterpartyIban)),
     (o: OpenCharge) => o.payers.some((p) => fullNameMatches(p, e.counterparty)),
-    (o: OpenCharge) => o.payers.some((p) => nameMatches(p, e.counterparty)),
+    byName,
   ]) {
-    const hits = due.filter(fits);
-    if (hits.length) return hits;
+    const hits = open.filter(fits);
+    if (hits.length) return fits === byName && contracts(hits) > 1 ? [] : hits.filter((o) => o.open > 0);
   }
   return [];
 }
@@ -256,7 +257,11 @@ export function chargeGroup(leaseId: string | null | undefined, period: Date): s
 
 const payerSelect = { select: { firstName: true, lastName: true, iban: true, accountHolder: true } } as const;
 
-export async function openCharges(tenantId: string): Promise<OpenCharge[]> {
+/**
+ * Offene Sollstellungen, älteste Fälligkeit zuerst. Mit `payers` zusätzlich je Vertrag, der im letzten Jahr alles
+ * bezahlt hat, eine bezahlte (open 0): So erkennt die Zuordnung gleichnamige Zahler (siehe candidates).
+ */
+export async function openCharges(tenantId: string, { payers = false } = {}): Promise<OpenCharge[]> {
   const charges = await prisma.charge.findMany({
     where: { tenantId },
     orderBy: { dueDate: "asc" },
@@ -266,8 +271,9 @@ export async function openCharges(tenantId: string): Promise<OpenCharge[]> {
       areaAllocation: { select: { leaseId: true, person: payerSelect, lease: { select: { paymentReference: true, renters: { select: { person: payerSelect } } } } } },
     },
   });
-  return charges
+  const all = charges
     .map((c) => ({
+      dueDate: c.dueDate,
       id: c.id,
       open: Number(c.amount) - c.payments.reduce((a, p) => a + Number(p.amount), 0),
       payers: [
@@ -280,8 +286,17 @@ export async function openCharges(tenantId: string): Promise<OpenCharge[]> {
       group: chargeGroup(c.leaseId ?? c.areaAllocation?.leaseId, c.period),
       contract: c.leaseId ?? c.areaAllocation?.leaseId ?? c.areaAllocationId,
       type: c.type,
-    }))
-    .filter((c) => c.open > 0);
+    }));
+  const open: OpenCharge[] = all.filter((c) => c.open > 0);
+  if (!payers) return open;
+  const known = new Set(open.map((c) => c.contract));
+  const yearAgo = Date.now() - 366 * 86_400_000;
+  for (const c of all) {
+    if (c.open > 0 || !c.contract || known.has(c.contract) || +c.dueDate < yearAgo) continue;
+    known.add(c.contract);
+    open.push({ ...c, open: 0 });
+  }
+  return open;
 }
 
 /** Regeln für Teil-/Überzahlungen des Mandanten; null = ausgeschaltet. */
@@ -345,7 +360,7 @@ export async function importCamtStatement(
     })),
   );
 
-  const [open, rules] = await Promise.all([openCharges(tenantId), partialRules(tenantId)]);
+  const [open, rules] = await Promise.all([openCharges(tenantId, { payers: true }), partialRules(tenantId)]);
   const startedAt = new Date();
   let matched = 0;
   // ponytail: kein Lock; zwei gleichzeitige Importe derselben Datei können doppeln.
