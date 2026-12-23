@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
+import { stripThousands } from "@/lib/thousands";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
@@ -75,7 +76,9 @@ export async function runMigrationAction(fd: FormData): Promise<MigrateState> {
   const dryRun = fd.get("dryRun") === "1";
   const defaultBuilding = (await getTranslations("buildings"))("defaultName");
   try {
-    const result = await runMigration(table.rows, mapping, user.tenantId, { defaultBuilding, propertyId: propertyId || null, dryRun });
+    const m = mapping;
+    const rows = table.csv ? stripThousands(table.rows, [m.area, m.mea, m.rentCold, m.prepayNk, m.prepayHk, m.deposit]) : table.rows;
+    const result = await runMigration(rows, mapping, user.tenantId, { defaultBuilding, propertyId: propertyId || null, dryRun });
     if (!dryRun) {
       const c = result.created;
       await audit(user, "CREATE", "Import", null, `Datenübernahme ${String(fd.get("system") ?? "")} „${table.name}“: ${c.properties} Objekte, ${c.units} Einheiten, ${c.persons} Personen, ${c.leases} Verträge, ${c.owners} Eigentümer`);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { unitSchema, unitUpdateSchema, buildingSchema, buildingUpdateSchema, ownerSchema, propertySchema, parseDecimal, personSchema } from "./schemas";
+import { unitSchema, unitUpdateSchema, buildingSchema, buildingUpdateSchema, ownerSchema, propertySchema, parseDecimal, parsePointDecimal, personSchema } from "./schemas";
 
 describe("unit schemas", () => {
   const base = { label: "WE1", type: "WOHNUNG", area: "72.5" };
@@ -36,6 +36,16 @@ describe("Dezimalzahlen / MEA (#40)", () => {
     expect(parseDecimal("53,9")).toBe(53.9);
     expect(parseDecimal("1.000,5")).toBe(1000.5);
     expect(Number.isNaN(parseDecimal("abc"))).toBe(true);
+  });
+  it("Text: „1.250“ ist ein Tausenderpunkt, „1.25“ und „0.125“ nicht", () => {
+    for (const [text, n] of [["1.250", 1250], ["12.345.678", 12345678], ["1.250,00", 1250], ["1.25", 1.25], ["0.125", 0.125], ["1250.000", 1250], ["-1.250", -1250]] as const)
+      expect(parseDecimal(text)).toBe(n);
+  });
+  it("Zahlenfelder, API und Zählerstände: der Punkt bleibt Dezimalzeichen", () => {
+    expect(parsePointDecimal("12.345")).toBe(12.345);
+    expect(parsePointDecimal("12,345")).toBe(12.345);
+    expect(unitSchema.parse({ ...base, area: "53.125" }).area).toBe(53.125);
+    expect(unitSchema.parse({ ...base, mea: "1.250" }).mea).toBe(1.25);
   });
   it("Einheit: MEA mit Nachkommastellen, Komma erlaubt, auf 4 Stellen gerundet", () => {
     expect(unitSchema.parse({ ...base, mea: "124,55" }).mea).toBe(124.55);

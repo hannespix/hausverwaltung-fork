@@ -1,3 +1,4 @@
+import { isGermanThousands } from "@/lib/thousands";
 import { z } from "zod";
 import { routing } from "@/i18n/routing";
 import { normalizePostalAddress, postalAddressError } from "@/lib/postal-address";
@@ -26,19 +27,27 @@ const optionalDate = z
   .optional()
   .transform((v) => (v ? new Date(v) : undefined));
 
-// Dezimalzahl aus Formular/Import/API: akzeptiert "53.9" und "53,9"
-// (Komma nur, wenn kein Punkt vorkommt, damit "1.000,5" nicht falsch gelesen wird).
-export function parseDecimal(v: string): number {
+/**
+ * Dezimalzahl aus type=number-Feld, API oder Zählerstand: "53.9" und "53,9". Der Punkt ist hier ein Dezimalzeichen,
+ * auch vor drei Stellen ("12.345" m³), außer es steht zusätzlich ein Komma da ("1.000,5").
+ */
+export function parsePointDecimal(v: string): number {
   const s = v.trim().replace(/\s/g, "");
   if (s.includes(",") && s.includes(".")) return Number(s.replace(/\./g, "").replace(",", "."));
   return Number(s.replace(",", "."));
+}
+
+/** Zahl aus frei getipptem Text, z. B. ein Betrag: wie oben, aber "1.250" sind 1250 (deutscher Tausenderpunkt). */
+export function parseDecimal(v: string): number {
+  const s = v.trim().replace(/\s/g, "");
+  return isGermanThousands(s) ? Number(s.replace(/\./g, "")) : parsePointDecimal(s);
 }
 
 const optionalNum = z
   .string()
   .trim()
   .optional()
-  .transform((v) => (v ? parseDecimal(v) : undefined))
+  .transform((v) => (v ? parsePointDecimal(v) : undefined))
   .refine((v) => v === undefined || Number.isFinite(v), "Ungültige Zahl");
 
 // MEA/Anteile: Dezimalzahl ≥ 0, auf 4 Nachkommastellen gerundet (#40).
@@ -94,7 +103,7 @@ export const unitSchema = z.object({
   type: z.enum(["WOHNUNG", "ZIMMER", "GEWERBE", "STELLPLATZ", "KELLER", "SONSTIGES"]),
   area: z
     .string()
-    .transform(parseDecimal)
+    .transform(parsePointDecimal)
     .refine((v) => Number.isFinite(v) && v >= 0, "Ungültige Fläche"),
   rooms: optionalNum.refine((v) => v === undefined || v >= 0, "Ungültige Zimmerzahl"),
   mea: optionalNum
@@ -108,7 +117,7 @@ export const unitSchema = z.object({
     .string()
     .trim()
     .optional()
-    .transform((v) => (v === undefined ? undefined : v ? parseDecimal(v) : null))
+    .transform((v) => (v === undefined ? undefined : v ? parsePointDecimal(v) : null))
     .refine((v) => v == null || (Number.isFinite(v) && Math.abs(v) <= 100), "Zu-/Abschlag: -100 bis 100 %"),
   rentIndexNote: clearableStr,
 });
@@ -415,7 +424,7 @@ export const ownerSchema = z.object({
   unitId: z.string().min(1),
   share: z
     .union([z.number(), z.string()])
-    .transform((v) => round4(typeof v === "number" ? v : parseDecimal(v)))
+    .transform((v) => round4(typeof v === "number" ? v : parsePointDecimal(v)))
     .refine((v) => Number.isFinite(v) && v > 0 && v <= 1000, "Anteil muss zwischen 0 und 1000 ‰ liegen"),
 });
 

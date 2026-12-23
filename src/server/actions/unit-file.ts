@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { saveFile } from "@/lib/storage";
 import { deleteDocumentStorage } from "@/lib/document-file";
-import { parseDecimal, type ActionState } from "@/lib/schemas";
+import { parsePointDecimal, type ActionState } from "@/lib/schemas";
 import { MEASURE_KINDS, MEASURE_TAX, parseFeatures } from "@/lib/unit-file";
 import { LOCATIONS } from "@/lib/rent-index";
 
@@ -182,7 +182,7 @@ export async function addMeasureCost(
     });
     return done();
   }
-  const amount = parseDecimal(str(fd.get("amount")));
+  const amount = parsePointDecimal(str(fd.get("amount")));
   const date = day(fd.get("date"));
   if (!(amount > 0) || !date)
     return { error: "Betrag und Datum oder eine Bankbuchung angeben" };

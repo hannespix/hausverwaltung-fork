@@ -1,6 +1,7 @@
 import "server-only";
 import type { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { stripThousands } from "@/lib/thousands";
 import { personSchema, propertySchema, unitSchema } from "@/lib/schemas";
 import { normalizeEnum, PROPERTY_TYPE_MAP, MANAGEMENT_MAP, UNIT_TYPE_MAP } from "@/lib/import-columns";
 import { recordReading } from "@/lib/meter-readings";
@@ -84,7 +85,8 @@ export async function runPropertyImport(rows: string[][], cols: Cols, tenantId: 
   return { created, skipped: issues.length, issues };
 }
 
-export async function runUnitImport(rows: string[][], cols: Cols, tenantId: string, opts: RunOptions): Promise<RunResult> {
+export async function runUnitImport(table: string[][], cols: Cols, tenantId: string, opts: RunOptions): Promise<RunResult> {
+  const rows = stripThousands(table, [cols.area, cols.mea]);
   const properties = await prisma.property.findMany({
     where: { tenantId },
     select: { id: true, name: true, buildings: { select: { id: true, name: true } } },

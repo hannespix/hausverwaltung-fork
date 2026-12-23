@@ -10,7 +10,7 @@ import {
   paymentSchema,
   mandateSchema,
   generateSchema,
-  parseDecimal,
+  parsePointDecimal,
   type ActionState,
 } from "@/lib/schemas";
 import { importCamtStatement } from "@/lib/bank-booking";
@@ -198,7 +198,7 @@ export async function updatePaymentDetails(_p: ActionState, fd: FormData): Promi
   if (fd.get("assign") === "1") {
     const allocations = [...fd.entries()]
       .filter(([k]) => k.startsWith("alloc."))
-      .map(([k, v]) => ({ chargeId: k.slice("alloc.".length), amount: parseDecimal(String(v)) }));
+      .map(([k, v]) => ({ chargeId: k.slice("alloc.".length), amount: parsePointDecimal(String(v)) }));
     const a = await assignPayment(user.tenantId, id, allocations);
     if ("error" in a) return fail(a.error);
     await audit(user, "UPDATE", "Payment", id, allocations.length ? `Zugeordnet: ${allocations.map((x) => `${x.amount} an ${x.chargeId}`).join(", ")}` : "Zuordnung gelöst");

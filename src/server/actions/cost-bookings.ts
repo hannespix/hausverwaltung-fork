@@ -5,7 +5,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
-import { parseDecimal, type ActionState } from "@/lib/schemas";
+import { parsePointDecimal, type ActionState } from "@/lib/schemas";
 import { syncCostAmount } from "@/lib/cost-booking-db";
 
 // Einzelbuchungen einer Kostenposition (#204) anlegen und löschen.
@@ -13,7 +13,7 @@ import { syncCostAmount } from "@/lib/cost-booking-db";
 const bookingSchema = z.object({
   costEntryId: z.string().min(1),
   date: z.coerce.date({ message: "Datum fehlt" }),
-  amount: z.string().transform((v) => parseDecimal(v)).refine((v) => Number.isFinite(v) && v !== 0, "Betrag fehlt"),
+  amount: z.string().transform((v) => parsePointDecimal(v)).refine((v) => Number.isFinite(v) && v !== 0, "Betrag fehlt"),
   text: z.string().trim().optional().transform((v) => v || null),
 });
 
