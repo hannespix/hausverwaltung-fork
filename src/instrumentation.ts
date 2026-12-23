@@ -2,6 +2,9 @@
 // im Node-Runtime Sinn ergeben (nicht Edge, nicht beim Build).
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  // Alte Klartext-Zugangsdaten (KI, SMTP, IMAP) einmalig verschlüsseln, unabhängig von den Hintergrund-Jobs
+  const { encryptStoredSecrets } = await import("./lib/stored-secrets");
+  await encryptStoredSecrets().catch((e) => console.error("[secrets]", e instanceof Error ? e.message : e));
   if (process.env.HAVEWA_DISABLE_SCHEDULER === "1") return;
   const { startInboundScheduler } = await import("./lib/inbound-scheduler");
   startInboundScheduler();

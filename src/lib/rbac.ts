@@ -39,7 +39,8 @@ export async function requireUser(): Promise<SessionUser> {
   const session = await auth();
   if (!session?.user) {
     // Cookie da, Sitzung aber ungültig (widerrufen, Benutzer gelöscht): aufräumen und mit Hinweis zum Login
-    const stale = (await cookies()).getAll().some((c) => c.name.includes("authjs.session-token"));
+    const jar = await cookies();
+    const stale = ["authjs.session-token", "__Secure-authjs.session-token"].some((n) => jar.get(n) || jar.get(`${n}.0`));
     redirect(stale ? "/api/session/reset" : "/login");
   }
   const u = session.user;

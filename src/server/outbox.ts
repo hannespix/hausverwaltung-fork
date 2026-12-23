@@ -1,3 +1,4 @@
+import { readSecret } from "@/lib/stored-secrets";
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
@@ -22,7 +23,7 @@ export async function smtpConfig(tenantId: string): Promise<SmtpConfig> {
     where: { id: tenantId },
     select: { smtpHost: true, smtpPort: true, smtpUser: true, smtpPassword: true, smtpFrom: true, smtpSecure: true },
   });
-  return { host: t?.smtpHost, port: t?.smtpPort, user: t?.smtpUser, password: t?.smtpPassword, from: t?.smtpFrom, secure: t?.smtpSecure };
+  return { host: t?.smtpHost, port: t?.smtpPort, user: t?.smtpUser, password: readSecret(t?.smtpPassword), from: t?.smtpFrom, secure: t?.smtpSecure };
 }
 
 /** Versandzeitpunkt nach Mandanten-Einstellung; null = nur manuell. */
