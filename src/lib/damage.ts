@@ -6,7 +6,7 @@ export type DamageKind = (typeof DAMAGE_KINDS)[number];
 
 // Reihenfolge = Vorrang: Gasgeruch vor Heizung, Schimmel vor Wasser („feuchte Wand“)
 const RULES: [DamageKind, RegExp][] = [
-  ["GAS", /gasgeruch|riecht nach gas|gasleck|gas ausgetreten/],
+  ["GAS", /gasgeruch|riech\w*( \w+){0,4} nach gas\b|gasleck|gas ausgetreten/],
   ["SCHIMMEL", /schimmel|stockfleck|feuchte (wand|ecke)/],
   ["AUFZUG", /aufzug|fahrstuhl|\blift\b/],
   ["HEIZUNG", /heizung|heizkoerper|thermostat|therme|kein warmwasser|warmes wasser|wohnung (ist )?kalt/],
@@ -23,7 +23,7 @@ export function damageKind(text: string): DamageKind {
   return RULES.find(([, re]) => re.test(t))?.[0] ?? "SONST";
 }
 
-const EMERGENCY = /gasgeruch|riecht nach gas|gasleck|rohrbruch|steht unter wasser|laeuft wasser|wasser laeuft|ueberschwemm|brand\b|brennt|rauch\b|schmor|eingeschlossen|steckt (im|jemand)|kurzschluss|einbruch|notfall/;
+const EMERGENCY = /gasgeruch|riech\w*( \w+){0,4} nach gas\b|gasleck|rohrbruch|steht unter wasser|laeuft wasser|wasser laeuft|ueberschwemm|brand\b|brennt|rauch\b|schmor|eingeschlossen|steckt (im|jemand)|kurzschluss|einbruch|notfall/;
 /** HOCH bei Gefahr oder Heizungsausfall in der Heizperiode, NIEDRIG bei Lärm/Müll, sonst MITTEL. */
 export function damagePriority(text: string, now: Date): "HOCH" | "MITTEL" | "NIEDRIG" {
   const t = norm(text);
@@ -71,7 +71,7 @@ const itemWords = (s: string | null) => [...new Set((s ?? "").split(/[^\p{L}]+/u
 /**
  * Angebote in Rangfolge. Preis zählt am meisten (70 Punkte im Verhältnis zum günstigsten), dazu früher Beginn (10),
  * Gewährleistung (bis 8); Abzug für fehlende Leistungen (je 5, höchstens 20) und Kostenvoranschlag ohne Festpreis (5).
- * Fehlend = eine Leistung, die mindestens die Hälfte der übrigen Angebote nennt.
+ * Fehlend = eine Leistung, die mehr als die Hälfte der übrigen Angebote nennt.
  */
 export function compareOffers<T extends OfferInput>(offers: T[]): OfferRank<T>[] {
   const list = offers.filter((o) => o.amount > 0);
@@ -101,7 +101,7 @@ export function compareOffers<T extends OfferInput>(offers: T[]): OfferRank<T>[]
         if (others.length) reasons.push({ code: "noItems" });
       } else if (others.length) {
         const own = text.get(o.id)!;
-        missing = [...words].filter(([w]) => !own.includes(w) && others.filter((x) => text.get(x.id)!.includes(w)).length >= Math.max(1, others.length / 2)).map(([, w]) => w);
+        missing = [...words].filter(([w]) => !own.includes(w) && others.filter((x) => text.get(x.id)!.includes(w)).length > others.length / 2).map(([, w]) => w);
         // bei nur zwei Angeboten ist jede abweichende Formulierung „fehlend“: dann nur melden, nicht abziehen
         if (missing.length) {
           if (others.length > 1) score -= Math.min(20, 5 * missing.length);
