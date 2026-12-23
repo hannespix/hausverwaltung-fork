@@ -1,16 +1,20 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Check, FileSearch, Loader2, Upload } from "lucide-react";
+import { Check, FileDown, FileSearch, Loader2, ShieldCheck, Upload } from "lucide-react";
 import { analyzeMigration, runMigrationAction, type AnalyzedTable, type MigrateState } from "@/server/actions/migrate";
+import { DatabaseReader } from "@/components/migration-database";
+import { isDatabaseFile } from "@/lib/migrate-firebird";
+import type { DbSummary } from "@/lib/migrate-firebird.worker";
 import { FIELD_GROUPS, SOURCE_SYSTEMS, type FieldGroup, type Mapping, type MigrateField, type SourceSystem } from "@/lib/migrate-fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { money } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 // Produktnamen werden nicht übersetzt
@@ -29,13 +33,18 @@ const selectCls = cn(
   "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 outline-none dark:bg-input/30",
 );
 
-export function MigrationAssistant({ properties, initialSystem }: { properties: { id: string; name: string }[]; initialSystem?: SourceSystem }) {
+// wie MAX_IMPORT_ROWS (Server); eine Zeile mehr, damit zu große Tabellen gemeldet statt still gekürzt werden
+const ROW_LIMIT = 20_001;
+type Table = AnalyzedTable & { kind?: "tenants" | "owners"; links?: string[] };
+
+export function MigrationAssistant({ properties, initialSystem, currency = "EUR" }: { properties: { id: string; name: string }[]; initialSystem?: SourceSystem; currency?: string }) {
   const t = useTranslations("migrate");
+  const locale = useLocale();
   const router = useRouter();
   const [system, setSystem] = useState<SourceSystem>(initialSystem ?? "domus1000");
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");
-  const [tables, setTables] = useState<AnalyzedTable[] | null>(null);
+  const [tables, setTables] = useState<Table[] | null>(null);
   const [tableIdx, setTableIdx] = useState(0);
   const [mappings, setMappings] = useState<Record<number, Mapping>>({});
   const [propertyId, setPropertyId] = useState("");
@@ -43,6 +52,16 @@ export function MigrationAssistant({ properties, initialSystem }: { properties: 
   const [outcome, setOutcome] = useState<MigrateState | null>(null);
   const [busy, start] = useTransition();
   const [mode, setMode] = useState<"read" | "check" | "run" | null>(null);
+
+  // Firebird-Datenbank: wird im Browser gelesen, hochgeladen wird nur die gewählte Liste
+  const [database, setDatabase] = useState<DbSummary | null>(null);
+  const reader = useRef<DatabaseReader | null>(null);
+  const closeReader = () => {
+    reader.current?.close();
+    reader.current = null;
+    setDatabase(null);
+  };
+  useEffect(() => () => reader.current?.close(), []);
 
   const isAccess = /\.(mdb|accdb)$/i.test(file?.name ?? "");
   const table = tables?.find((x) => x.index === tableIdx) ?? null;
@@ -56,11 +75,29 @@ export function MigrationAssistant({ properties, initialSystem }: { properties: 
     return fd;
   }
 
+  async function readDatabase(f: File) {
+    reader.current = new DatabaseReader();
+    const res = await reader.current.open(f);
+    if ("error" in res) {
+      closeReader();
+      setTables(null);
+      setError(t(`dbError.${res.error}`));
+      return;
+    }
+    setDatabase(res);
+    setTables(res.tables.map((x, index) => ({ ...x, index })));
+    setMappings({});
+    setTableIdx(0);
+    if (!res.tables.length) setError(t("dbError.empty"));
+  }
+
   function read() {
     setMode("read");
     setError(null);
     setOutcome(null);
+    closeReader();
     start(async () => {
+      if (file && isDatabaseFile(file.name, new Uint8Array(await file.slice(0, 1024).arrayBuffer()))) return readDatabase(file);
       const res = await analyzeMigration(form());
       setTables(res.tables ?? null);
       setMappings({});
@@ -74,7 +111,14 @@ export function MigrationAssistant({ properties, initialSystem }: { properties: 
     setMode(dryRun ? "check" : "run");
     setError(null);
     start(async () => {
-      const res = await runMigrationAction(form({ table: String(table.index), mapping: JSON.stringify(mapping), propertyId, system, dryRun: dryRun ? "1" : "0" }));
+      const fd = form({ table: String(table.index), mapping: JSON.stringify(mapping), propertyId, system, dryRun: dryRun ? "1" : "0" });
+      if (reader.current) {
+        const csv = await reader.current.csv(table.index, ROW_LIMIT);
+        if (csv === null) return setError(t("dbError.damaged"));
+        fd.set("file", new File([csv], `${table.name}.csv`, { type: "text/csv" }));
+        fd.set("table", "0");
+      }
+      const res = await runMigrationAction(fd);
       setOutcome(res.error ? null : res);
       setError(res.error ?? null);
       if (!res.error && !dryRun) {
@@ -82,6 +126,16 @@ export function MigrationAssistant({ properties, initialSystem }: { properties: 
         router.refresh();
       }
     });
+  }
+
+  function saveStructure() {
+    if (!database) return;
+    const url = URL.createObjectURL(new Blob([database.structure], { type: "text/plain;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "datenbank-aufbau.txt";
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   const setField = (field: MigrateField, value: string) => {
@@ -122,9 +176,10 @@ export function MigrationAssistant({ properties, initialSystem }: { properties: 
               <Input
                 id="migrate-file"
                 type="file"
-                accept=".csv,.txt,.tsv,.xlsx,.mdb,.accdb"
+                accept=".csv,.txt,.tsv,.xlsx,.mdb,.accdb,.fdb,.gdb,.fbk,.zip,.wincasa"
                 onChange={(e) => {
                   setFile(e.target.files?.[0] ?? null);
+                  closeReader();
                   setTables(null);
                   setOutcome(null);
                   setError(null);
@@ -145,6 +200,20 @@ export function MigrationAssistant({ properties, initialSystem }: { properties: 
           {error && !tables && <p className="text-sm text-destructive" role="alert">{error}</p>}
         </CardContent>
       </Card>
+
+      {database && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm" data-testid="migrate-database">
+          <ShieldCheck className="size-5 shrink-0 text-primary" />
+          <p className="min-w-0 flex-1 basis-64">
+            <span className="font-medium">{t("dbFound", { version: database.version, count: database.tables.filter((x) => !x.kind).length })}</span> {t("dbLocal")}
+            {database.damaged > 0 && <span className="block text-destructive">{t("dbDamaged", { count: database.damaged })}</span>}
+          </p>
+          <Button type="button" variant="outline" size="sm" onClick={saveStructure} title={t("structureHint")}>
+            <FileDown className="size-4" />
+            {t("structure")}
+          </Button>
+        </div>
+      )}
 
       {tables && table && (
         <Card>
@@ -167,10 +236,12 @@ export function MigrationAssistant({ properties, initialSystem }: { properties: 
                     }}
                   >
                     {tables.map((x) => (
-                      <option key={x.index} value={x.index}>{t("tableRows", { name: x.name, count: x.rowCount })}</option>
+                      <option key={x.index} value={x.index}>{t("tableRows", { name: x.kind ? t(`joined.${x.kind}`) : x.name, count: x.rowCount })}</option>
                     ))}
                   </select>
-                  <p className="text-xs text-muted-foreground">{t("tablesFound", { count: tables.length })}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {table.kind ? t("joinedHint", { links: (table.links ?? []).join(", ") }) : t("tablesFound", { count: tables.filter((x) => !x.kind).length })}
+                  </p>
                 </div>
               )}
               {properties.length > 0 && (
@@ -272,6 +343,17 @@ export function MigrationAssistant({ properties, initialSystem }: { properties: 
                     ))}
                   </tbody>
                 </table>
+                {(outcome.result.sums.activeLeases > 0 || outcome.result.sums.area > 0) && (
+                  <p className="text-sm" data-testid="migrate-sums">
+                    <span className="font-medium">{t("sums")}</span>{" "}
+                    {t("sumsText", {
+                      leases: outcome.result.sums.activeLeases,
+                      rent: money(outcome.result.sums.rentCold, locale, currency),
+                      prepay: money(outcome.result.sums.prepay, locale, currency),
+                      area: Math.round(outcome.result.sums.area * 100) / 100,
+                    })}
+                  </p>
+                )}
                 {outcome.result.issues.length > 0 && (
                   <div className="space-y-1">
                     <p className="text-sm font-medium">{t("issuesTitle", { count: outcome.result.issues.length })}</p>

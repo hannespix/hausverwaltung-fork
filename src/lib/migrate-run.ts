@@ -17,7 +17,9 @@ export type MigrateIssue = {
 };
 const KINDS = ["properties", "units", "persons", "leases", "owners"] as const;
 type Kind = (typeof KINDS)[number];
-export type MigrateResult = { created: Record<Kind, number>; existing: Record<Kind, number>; issues: MigrateIssue[]; rows: number };
+export type MigrateResult = { created: Record<Kind, number>; existing: Record<Kind, number>; issues: MigrateIssue[]; rows: number;
+  /** Kontrollsummen des neu Angelegten, zum Vergleich mit dem bisherigen Programm */
+  sums: { area: number; activeLeases: number; rentCold: number; prepay: number } };
 export type MigrateOptions = {
   defaultBuilding: string;
   /** Objekt für Zeilen ohne Objektspalte (z. B. Mieterliste eines Hauses) */
@@ -38,7 +40,7 @@ class Rollback extends Error {}
 
 export async function runMigration(rows: string[][], map: Mapping, tenantId: string, opts: MigrateOptions): Promise<MigrateResult> {
   const zero = () => Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<Kind, number>;
-  const res: MigrateResult = { created: zero(), existing: zero(), issues: [], rows: Math.max(0, rows.length - 1) };
+  const res: MigrateResult = { created: zero(), existing: zero(), issues: [], rows: Math.max(0, rows.length - 1), sums: { area: 0, activeLeases: 0, rentCold: 0, prepay: 0 } };
   try {
     await prisma.$transaction((tx) => run(tx, rows, map, tenantId, opts, res), { timeout: 600_000, maxWait: 20_000 });
   } catch (e) {
@@ -78,6 +80,7 @@ async function run(tx: Prisma.TransactionClient, rows: string[][], map: Mapping,
   const rentedBy = new Set(leases.flatMap((l) => l.renters.map((r) => `${l.unitId}|${r.personId}`)));
   const ownedBy = new Set(owners.map((o) => `${o.unitId}|${o.personId}`));
   const fallbackProperty = opts.propertyId ? (properties.find((p) => p.id === opts.propertyId) ?? null) : null;
+  const today = new Date(new Date().toISOString().slice(0, 10));
   const firstOfMonth = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
 
   for (const [i, r] of rows.entries()) {
@@ -143,11 +146,13 @@ async function run(tx: Prisma.TransactionClient, rows: string[][], map: Mapping,
             buildingId.set(`${prop.id}|${key(bName)}`, bId);
           }
           const rooms = num("rooms");
+          const area = num("area") ?? 0;
+          res.sums.area += area;
           const u = await tx.unit.create({
             data: {
               tenantId, buildingId: bId, label,
               type: normalizeEnum(get("unitType"), UNIT_TYPE_MAP, "WOHNUNG") as UnitType,
-              area: num("area") ?? 0, rooms: rooms != null && rooms < 1000 ? rooms : null, mea: num("mea"),
+              area, rooms: rooms != null && rooms < 1000 ? rooms : null, mea: num("mea"),
             },
             select: { id: true },
           });
@@ -224,10 +229,16 @@ async function run(tx: Prisma.TransactionClient, rows: string[][], map: Mapping,
           const hk = num("prepayHk");
           const deposit = num("deposit");
           const count = num("personCount");
+          const rentCold = num("rentCold") ?? 0;
+          if (start <= today && !(end && end >= start && end < today)) {
+            res.sums.activeLeases++;
+            res.sums.rentCold += rentCold;
+            res.sums.prepay += (nk ?? 0) + (hk ?? 0);
+          }
           const l = await tx.lease.create({
             data: {
               tenantId, unitId, startDate: start, endDate: end && end >= start ? end : null,
-              rentCold: num("rentCold") ?? 0, personCount: count != null && count >= 1 && count < 100 ? Math.round(count) : 1,
+              rentCold, personCount: count != null && count >= 1 && count < 100 ? Math.round(count) : 1,
               renters: { create: [{ tenantId, personId }] },
               components: {
                 create: [

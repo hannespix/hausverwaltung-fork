@@ -2535,7 +2535,7 @@
     "step1": "1. Woher kommen die Daten?",
     "step2": "2. Datei auswählen",
     "step3": "3. Spalten zuordnen und übernehmen",
-    "file": "Datei (CSV, TXT, Excel .xlsx, Access .mdb/.accdb)",
+    "file": "Datei (CSV, TXT, Excel .xlsx, Access .mdb/.accdb, Firebird .fdb)",
     "password": "Kennwort der Datenbank (falls geschützt)",
     "read": "Datei lesen",
     "reading": "Lese …",
@@ -2622,9 +2622,32 @@
       "domus1000": "Domus 1000 speichert alles in einer Access-Datenbank (HV-DAT.mdb bzw. .accdb; der Pfad steht im Startbildschirm unter „Aktuelle Datenbank“). Laden Sie diese Datei direkt hoch: HaVeWa zeigt alle Tabellen, Sie wählen sie nacheinander aus und prüfen die Zuordnung der Spalten. Reihenfolge: Objekte, Einheiten, Adressen, Verträge. Nummern (Objekt-Nr., Adress-Nr.) mit zuordnen, darüber finden die Tabellen zueinander.\nAlternativ: Auswertungen in Domus nach Excel exportieren und als .xlsx speichern, oder den Zensus-2022-Export einlesen.",
       "domus4000": "In Domus 4000 / ERP im Bericht das Register „Datenexport“ wählen: Es entsteht eine Textdatei mit Semikolon. Adressen über den Bericht „Adressen Export“ (adressen.csv).",
       "immoware24": "Adressbuch → Export (Kontakte.csv), Objektdaten → Objektübersicht → Export (Objektliste.csv), Auswertungen → Objektdaten → Belegungen → Mietverträge bzw. Eigentümerverträge. Beim Export „CSV (utf-8)“ wählen.",
-      "wincasa": "Hauptmenü → Verwaltung → Bewohner bzw. Eigentümer → Schalter „Export“ oben rechts (CSV).",
+      "wincasa": "Am besten die Datenbank selbst: Win-CASA auf allen Rechnern schließen, die Datei WINCASA.FDB bzw. WINCASA2020.FDB (im Datenordner von Win-CASA, bei Mehrplatz auf dem Server) an einen anderen Ort kopieren und die Kopie hier auswählen. Mieter, Wohnungen und Objekte werden automatisch verknüpft.\nDie Datensicherung von Win-CASA ist mit einem Kennwort geschützt und lässt sich nur in Win-CASA zurückspielen, nicht hier.\nErsatzweise als Liste: Hauptmenü → Verwaltung → Bewohner bzw. Eigentümer → Schalter „Export“ oben rechts (CSV).",
       "casavi": "Die Stammdaten-CSV (Liegenschaften, Einheiten, Kontakte), wie sie für casavi erzeugt wird, lässt sich direkt einlesen.",
       "zensus": "Der Export für die Gebäude- und Wohnungszählung 2022 (CSV ohne Kopfzeile) ist in vielen Programmen vorhanden, auch in Domus 1000 und Immoware24. Er enthält Gebäude, Wohnungen, Fläche, Zimmer, Nettokaltmiete und Namen der Bewohner, aber keine Kontaktdaten und keinen Mietbeginn."
+    },
+    "dbFound": "{version}, {count, plural, one {# Tabelle} other {# Tabellen}} mit Inhalt.",
+    "dbLocal": "Die Datenbank bleibt auf diesem Gerät und wird nicht verändert. Übertragen wird nur die Liste, die Sie prüfen oder importieren.",
+    "dbDamaged": "{count, plural, one {# Stelle war} other {# Stellen waren}} nicht lesbar, es können Daten fehlen. Bitte Win-CASA überall schließen und die Datei neu kopieren.",
+    "structure": "Aufbau speichern (ohne Inhalte)",
+    "structureHint": "Textdatei mit Tabellen- und Spaltennamen, ohne Mieterdaten. Hilft, die Erkennung zu verbessern, wenn etwas nicht passt.",
+    "joined": {
+      "tenants": "Fertige Mieterliste (automatisch verknüpft)",
+      "owners": "Fertige Eigentümerliste (automatisch verknüpft)"
+    },
+    "joinedHint": "Aus mehreren Tabellen zusammengeführt: {links}. Diese Liste enthält Objekte, Einheiten, Personen und Verträge in einem Schritt.",
+    "sums": "Kontrollsummen:",
+    "sumsText": "{leases, plural, one {# laufender Vertrag} other {# laufende Verträge}}, Kaltmiete {rent}, Vorauszahlungen {prepay} im Monat, Fläche {area} m². Bitte mit dem bisherigen Programm vergleichen.",
+    "dbError": {
+      "backup": "Das ist eine Datensicherung, nicht die Datenbank selbst. Bitte die Sicherung in Win-CASA zurückspielen und dann die Datei WINCASA.FDB auswählen.",
+      "locked": "Diese Sicherung ist mit einem Kennwort geschützt. Bitte in Win-CASA mit dem Kennwort zurückspielen und dann die Datei WINCASA.FDB auswählen.",
+      "zipEmpty": "In dieser ZIP-Datei steckt keine Datenbank (.fdb).",
+      "damaged": "Die Datenbank ist unvollständig oder beschädigt. Bitte Win-CASA auf allen Rechnern schließen und die Datei noch einmal kopieren.",
+      "version": "Diese Firebird-Version wird nicht unterstützt. Lesbar sind Firebird 2 bis 5.",
+      "encrypted": "Diese Datenbank ist verschlüsselt und lässt sich nicht direkt lesen. Bitte die Listen aus dem Quellprogramm als CSV exportieren.",
+      "unknown": "Dieses Format ist unbekannt. Gesucht wird die Datenbankdatei, bei Win-CASA WINCASA.FDB oder WINCASA2020.FDB.",
+      "tooBig": "Die Datei ist zu groß für den Speicher dieses Geräts. Bitte einen Rechner mit mehr Arbeitsspeicher nehmen oder die Listen als CSV exportieren.",
+      "empty": "Die Datenbank enthält keine Datensätze."
     }
   }
 }

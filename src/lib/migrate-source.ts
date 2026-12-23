@@ -1,9 +1,12 @@
 import MDBReader from "mdb-reader";
 import { decodeCsv, parseCsv } from "@/lib/csv";
+import { isFirebird } from "@/lib/firebird";
+import { openDatabase } from "@/lib/migrate-firebird";
 import { readXlsx } from "@/lib/xlsx-read";
 
 // Datenübernahme aus anderen Systemen: jede Quelle wird zu Tabellen aus Text (erste Zeile = Spaltennamen).
 // CSV/TXT = eine Tabelle, Excel = eine je Blatt, Access-Datenbank (z. B. Domus 1000: HV-DAT.mdb) = eine je Tabelle.
+// Firebird (Win-CASA) liest die Oberfläche selbst im Browser (migrate-firebird.worker.ts); hier der Weg für Skripte.
 
 export type SourceTable = { name: string; rows: string[][] };
 
@@ -75,6 +78,10 @@ export function readSource(bytes: ArrayBuffer, filename: string, password?: stri
     } catch (e) {
       throw new Error(`Access-Datenbank nicht lesbar (${e instanceof Error ? e.message : "unbekannter Fehler"}). Ist sie mit einem Kennwort geschützt?`);
     }
+  }
+  if (isFirebird(buf)) {
+    const db = openDatabase(buf);
+    return [...db.joined, ...db.tables.map((t) => ({ name: t.name, rows: [t.header, ...db.rows(t.name, MAX_IMPORT_ROWS + 1)] }))];
   }
   if (buf.readUInt32LE(0) === 0x04034b50) return readXlsx(buf).map((s) => ({ name: s.name, rows: s.rows }));
   // altes Excel-Format (.xls, OLE2) ist binär: nicht geraten lesen

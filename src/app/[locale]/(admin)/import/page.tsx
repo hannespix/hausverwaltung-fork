@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { getTenantCurrency } from "@/lib/tenant-currency";
 import { requireWriter } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { isSourceSystem } from "@/lib/migrate-fields";
@@ -9,7 +10,10 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const user = await requireWriter();
   const t = await getTranslations("migrate");
-  const properties = await prisma.property.findMany({ where: { tenantId: user.tenantId }, select: { id: true, name: true }, orderBy: { name: "asc" } });
+  const [properties, currency] = await Promise.all([
+    prisma.property.findMany({ where: { tenantId: user.tenantId }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    getTenantCurrency(user.tenantId),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -18,7 +22,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
         <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
       {sp.welcome && <p className="rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm">{t("welcome")}</p>}
-      <MigrationAssistant properties={properties} initialSystem={sp.system && isSourceSystem(sp.system) ? sp.system : undefined} />
+      <MigrationAssistant properties={properties} currency={currency} initialSystem={sp.system && isSourceSystem(sp.system) ? sp.system : undefined} />
     </div>
   );
 }
