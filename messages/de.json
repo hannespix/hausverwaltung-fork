@@ -1456,7 +1456,8 @@
     "placeholder": "Objekte, Einheiten, Personen…",
     "prompt": "Suchbegriff eingeben, um Objekte, Einheiten, Personen und Verträge zu durchsuchen.",
     "resultsFor": "{count, plural, one {# Treffer} other {# Treffer}} für „{q}\"",
-    "noResults": "Keine Treffer."
+    "noResults": "Keine Treffer.",
+    "hint": "Name, Wohnung, Telefon, IBAN, Vorgang"
   },
   "setupColors": {
     "indigo": "Indigo",
@@ -3325,5 +3326,101 @@
     "component": "{name}: voraussichtlich {year}, etwa {cost}",
     "outlookNote": "Grobe Schätzung nach üblicher Lebensdauer, vor einer Entscheidung holen wir Angebote ein.",
     "costNote": "Kosten ohne Buchungsdatum zählen zum 31. Dezember des jeweiligen Jahres und stehen daher erst im Bericht des vierten Quartals."
+  },
+  "paging": {
+    "label": "Seiten",
+    "pageOf": "Seite {page} von {pages}",
+    "prev": "Vorherige Seite",
+    "next": "Nächste Seite"
+  },
+  "lazyDialog": {
+    "loadFailed": "Der Dialog konnte nicht geladen werden. Bitte erneut versuchen.",
+    "notFound": "Der Eintrag ist nicht mehr vorhanden."
+  },
+  "placePicker": {
+    "label": "Wohnung, Mieter oder Objekt",
+    "placeholder": "Tippen: Mieter, Wohnung, Objekt",
+    "searching": "Suche läuft …",
+    "none": "Keine Treffer",
+    "wholeProperty": "Ganzes Objekt",
+    "clear": "Auswahl entfernen",
+    "results": "Treffer",
+    "vacant": "ohne laufenden Vertrag",
+    "failed": "Suche fehlgeschlagen",
+    "choose": "Bitte einen Treffer wählen oder das Feld leeren."
+  },
+  "leasePayment": {
+    "record": "Zahlung erfassen",
+    "title": "Zahlung: {who}",
+    "book": "Buchen",
+    "allocation": "Verteilung, älteste Forderung zuerst",
+    "noClaims": "Keine offenen Forderungen.",
+    "stillOpen": "Danach noch offen",
+    "overpaid": "Überzahlung",
+    "overpaidHint": "Die Überzahlung bleibt ohne Zuordnung unter Finanzen, Kontobewegungen und lässt sich später zuordnen.",
+    "hint": "Die Aufteilung lässt sich später unter Kontobewegungen ändern.",
+    "openTitle": "Offene Forderungen",
+    "due": "fällig {date}",
+    "more": "und {count} weitere",
+    "all": "Alle Sollstellungen"
+  },
+  "ticketList": {
+    "place": "Objekt / Einheit",
+    "noPlace": "ohne Zuordnung"
+  },
+  "filters": {
+    "year": "Jahr",
+    "direction": "Richtung",
+    "prevMonth": "Vorheriger Monat",
+    "nextMonth": "Nächster Monat",
+    "scroll": "Tabelle, seitlich verschiebbar"
+  },
+  "dunningRun": {
+    "title": "Schuldner",
+    "subtitle": "Mieter mit überfälligen Forderungen. Auswählen und gemeinsam mahnen, je Mieter ein Schreiben mit allen Posten.",
+    "empty": "Keine überfälligen Forderungen.",
+    "tenant": "Mieter",
+    "unit": "Einheit",
+    "open": "Überfällig",
+    "items": "{count, plural, one {# Posten} other {# Posten}}",
+    "since": "Seit",
+    "days": "{count, plural, one {# Tag} other {# Tage}}",
+    "level": "Stufe",
+    "levelN": "Stufe {level}",
+    "none": "noch nicht gemahnt",
+    "next": "Mahnung",
+    "ready": "möglich",
+    "from": "ab {date}",
+    "max": "höchste Stufe",
+    "stateFilter": "Mahnung",
+    "select": "{name} auswählen",
+    "selectAll": "Alle möglichen auswählen ({count})",
+    "clear": "Auswahl aufheben",
+    "selected": "{count} ausgewählt, {sum}",
+    "run": "Mahnen",
+    "dialogTitle": "{count, plural, one {# Mieter mahnen} other {# Mieter mahnen}}",
+    "dialogHint": "Je Mieter entsteht ein Schreiben über alle Posten, die jetzt eine Mahnstufe bekommen (14 Tage Abstand, höchstens Stufe 3). Die Mahngebühr fällt je Schreiben einmal an.",
+    "channel": "Versand",
+    "channelMail": "Per E-Mail, ohne E-Mail-Adresse als Brief",
+    "channelLetter": "Alle als Brief",
+    "printHint": "Kein Briefanbieter eingerichtet: Briefe werden als ein PDF zum Drucken bereitgestellt.",
+    "done": "{count, plural, one {# Mieter gemahnt} other {# Mieter gemahnt}}",
+    "sentMail": "E-Mails: {count}",
+    "sentLetter": "Briefe: {count}",
+    "outbox": "Zum Postausgang",
+    "print": "Briefe drucken (PDF)",
+    "skipped": "Übersprungen",
+    "byProperty": "Offene Posten je Objekt",
+    "failed": "Mahnlauf fehlgeschlagen",
+    "close": "Schließen",
+    "cancel": "Abbrechen",
+    "noTenant": "kein Mieter"
+  },
+  "portalReport": {
+    "unit": "Betroffene Wohnung",
+    "photos": "Fotos",
+    "addPhotos": "Fotos hinzufügen",
+    "remove": "{name} entfernen",
+    "limit": "Höchstens {count} Fotos, je bis {mb} MB (JPG, PNG, WebP, HEIC)."
   }
 }

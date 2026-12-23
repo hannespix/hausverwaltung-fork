@@ -1456,7 +1456,8 @@
     "placeholder": "Properties, units, people…",
     "prompt": "Enter a search term to search properties, units, people and leases.",
     "resultsFor": "{count, plural, one {# result} other {# results}} for “{q}”",
-    "noResults": "No results."
+    "noResults": "No results.",
+    "hint": "Name, unit, phone, IBAN, ticket"
   },
   "setupColors": {
     "indigo": "Indigo",
@@ -3325,5 +3326,101 @@
     "component": "{name}: expected {year}, about {cost}",
     "outlookNote": "Rough estimate by usual lifetime; we will obtain quotes before any decision.",
     "costNote": "Costs without a booking date count as of 31 December and therefore appear in the fourth-quarter report."
+  },
+  "paging": {
+    "label": "Pages",
+    "pageOf": "Page {page} of {pages}",
+    "prev": "Previous page",
+    "next": "Next page"
+  },
+  "lazyDialog": {
+    "loadFailed": "The dialog could not be loaded. Please try again.",
+    "notFound": "This entry no longer exists."
+  },
+  "placePicker": {
+    "label": "Unit, tenant or property",
+    "placeholder": "Type: tenant, unit, property",
+    "searching": "Searching …",
+    "none": "No matches",
+    "wholeProperty": "Whole property",
+    "clear": "Clear selection",
+    "results": "Results",
+    "vacant": "no current lease",
+    "failed": "Search failed",
+    "choose": "Please choose a result or clear the field."
+  },
+  "leasePayment": {
+    "record": "Record payment",
+    "title": "Payment: {who}",
+    "book": "Book",
+    "allocation": "Allocation, oldest claim first",
+    "noClaims": "No open claims.",
+    "stillOpen": "Still open afterwards",
+    "overpaid": "Overpayment",
+    "overpaidHint": "The overpayment stays unassigned under Finances, Transactions and can be assigned later.",
+    "hint": "The allocation can be changed later under Transactions.",
+    "openTitle": "Open claims",
+    "due": "due {date}",
+    "more": "and {count} more",
+    "all": "All charges"
+  },
+  "ticketList": {
+    "place": "Property / unit",
+    "noPlace": "not assigned"
+  },
+  "filters": {
+    "year": "Year",
+    "direction": "Direction",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "scroll": "Table, scrolls sideways"
+  },
+  "dunningRun": {
+    "title": "Debtors",
+    "subtitle": "Tenants with overdue claims. Select and send reminders together, one letter per tenant with all items.",
+    "empty": "No overdue claims.",
+    "tenant": "Tenant",
+    "unit": "Unit",
+    "open": "Overdue",
+    "items": "{count, plural, one {# item} other {# items}}",
+    "since": "Since",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "level": "Level",
+    "levelN": "Level {level}",
+    "none": "no reminder yet",
+    "next": "Reminder",
+    "ready": "possible",
+    "from": "from {date}",
+    "max": "highest level",
+    "stateFilter": "Reminder",
+    "select": "Select {name}",
+    "selectAll": "Select all possible ({count})",
+    "clear": "Clear selection",
+    "selected": "{count} selected, {sum}",
+    "run": "Send reminders",
+    "dialogTitle": "{count, plural, one {Remind # tenant} other {Remind # tenants}}",
+    "dialogHint": "Each tenant gets one letter covering all items that now move to the next level (14 days apart, level 3 at most). The fee applies once per letter.",
+    "channel": "Delivery",
+    "channelMail": "By e-mail, by letter without an e-mail address",
+    "channelLetter": "All by letter",
+    "printHint": "No letter provider set up: letters are provided as one PDF for printing.",
+    "done": "{count, plural, one {# tenant reminded} other {# tenants reminded}}",
+    "sentMail": "E-mails: {count}",
+    "sentLetter": "Letters: {count}",
+    "outbox": "To the outbox",
+    "print": "Print letters (PDF)",
+    "skipped": "Skipped",
+    "byProperty": "Open items by property",
+    "failed": "Reminder run failed",
+    "close": "Close",
+    "cancel": "Cancel",
+    "noTenant": "no tenant"
+  },
+  "portalReport": {
+    "unit": "Affected unit",
+    "photos": "Photos",
+    "addPhotos": "Add photos",
+    "remove": "Remove {name}",
+    "limit": "Up to {count} photos, {mb} MB each (JPG, PNG, WebP, HEIC)."
   }
 }

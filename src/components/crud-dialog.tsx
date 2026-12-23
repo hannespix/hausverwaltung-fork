@@ -1,11 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { outboxToast } from "@/components/outbox-toast";
 import type { ActionState } from "@/lib/schemas";
+import { LazyDialogContext } from "@/components/lazy-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,7 +39,8 @@ export function CrudDialog({
   const t = useTranslations("common");
   const tRoot = useTranslations();
   const router = useRouter();
-  const [open, setOpen] = useState(!!defaultOpen);
+  const lazy = useContext(LazyDialogContext); // bei Bedarf geladen (LazyDialog): gleich offen, Auslöser steht schon da
+  const [open, setOpen] = useState(!!defaultOpen || !!lazy);
   // Wirft die Server-Action (statt {error} zurückzugeben), blieb der Dialog
   // sonst offen ohne Hinweis. Fehler abfangen und anzeigen; echte Redirects
   // (NEXT_REDIRECT, z. B. Login-Guard) müssen durchgereicht werden.
@@ -68,8 +70,8 @@ export function CrudDialog({
   }, [state]);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={trigger} />
+    <Dialog open={open} onOpenChange={setOpen} onOpenChangeComplete={(o) => !o && lazy?.onClosed()}>
+      {!lazy && <DialogTrigger render={trigger} />}
       {/* nie höher als das Fenster: lange Formulare (z. B. Ticket mit Melder-Nachricht) scrollen */}
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
         <DialogHeader>

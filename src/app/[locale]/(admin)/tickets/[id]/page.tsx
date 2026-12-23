@@ -19,7 +19,9 @@ import { PageHead } from "@/components/page-head";
 import { PhoneLink } from "@/components/phone-link";
 import { PollCard, pollInclude } from "@/components/poll-card";
 import { PollDialog, type PollPerson } from "@/components/poll-form";
-import { TicketDialog, TicketHistoryDialog } from "@/components/ticket-dialogs";
+import { LazyDialog } from "@/components/lazy-dialog";
+import { TicketHistoryDialog } from "@/components/ticket-dialogs";
+import { loadTicketDialog } from "@/server/actions/dialogs";
 import { deleteTicket } from "@/server/actions/maintenance";
 import { acceptOffer, assignContractor, deleteOffer } from "@/server/actions/offers";
 
@@ -47,11 +49,8 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
     },
   });
   if (!tk) notFound();
-  const [contractors, properties, units, users, currency] = await Promise.all([
+  const [contractors, currency] = await Promise.all([
     prisma.contractor.findMany({ where: { tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true, trade: true, phone: true } }),
-    prisma.property.findMany({ where: { tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    prisma.unit.findMany({ where: { tenantId }, select: { id: true, label: true, building: { select: { property: { select: { name: true } } } } }, orderBy: { createdAt: "asc" } }),
-    prisma.user.findMany({ where: { tenantId, role: { in: ["ADMIN", "VERWALTER", "BUCHHALTUNG"] } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     getTenantCurrency(tenantId),
   ]);
   const contractorOpts = contractors.map((c) => ({ value: c.id, label: `${c.name} (${c.trade})` }));
@@ -87,10 +86,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
       >
         {canWrite && (
           <>
-            <TicketDialog
-              properties={properties.map((p) => ({ value: p.id, label: p.name }))} units={units.map((u) => ({ value: u.id, label: `${u.building.property.name} · ${u.label}` }))}
-              contractors={contractorOpts} users={users.map((u) => ({ value: u.id, label: u.name }))} ticket={{ ...tk, hasReporter: !!tk.reporterId }}
-            />
+            <LazyDialog load={loadTicketDialog} id={tk.id} />
             <DeleteButton action={deleteTicket} id={tk.id} redirectTo="/tickets" />
           </>
         )}

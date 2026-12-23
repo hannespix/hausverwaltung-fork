@@ -12,22 +12,26 @@ import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { unitSortKey } from "@/lib/data-table";
 import { UnitDialog } from "@/components/entity-dialogs";
-import { LeaseDialog } from "@/components/lease-dialogs";
+import { LazyDialog } from "@/components/lazy-dialog";
+import { loadLeaseDialog, loadUnitDialog } from "@/server/actions/dialogs";
+import { tablePage, type SearchParams } from "@/lib/table-page";
+import { UserPlus } from "lucide-react";
 import { ImportDialog } from "@/components/import-dialog";
 import { DeleteButton } from "@/components/delete-button";
 import { deleteUnit } from "@/server/actions/objects";
 
-export default async function UnitsPage() {
+export default async function UnitsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const user = await requireUser();
   const t = await getTranslations();
   const locale = await getLocale();
   const currency = await getTenantCurrency(user.tenantId);
 
-  const [units, customDefs, leaseDefs, persons, properties] = await Promise.all([
+  const [units, customDefs, properties, sp] = await Promise.all([
     prisma.unit.findMany({
       where: { tenantId: user.tenantId },
-      include: {
-        building: { include: { property: true } },
+      select: {
+        id: true, label: true, type: true, area: true,
+        building: { select: { name: true, property: { select: { id: true, name: true } } } },
         leases: {
           select: {
             startDate: true,
@@ -45,21 +49,12 @@ export default async function UnitsPage() {
       orderBy: { createdAt: "asc" },
       select: { key: true, label: true },
     }),
-    prisma.customFieldDef.findMany({
-      where: { tenantId: user.tenantId, entity: "LEASE" },
-      orderBy: { createdAt: "asc" },
-      select: { key: true, label: true },
-    }),
-    prisma.person.findMany({
-      where: { tenantId: user.tenantId },
-      orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
-      select: { id: true, firstName: true, lastName: true },
-    }),
     prisma.property.findMany({
       where: { tenantId: user.tenantId },
       orderBy: { name: "asc" },
       select: { id: true, name: true, buildings: { select: { id: true, name: true }, orderBy: { createdAt: "asc" } } },
     }),
+    searchParams,
   ]);
   // Auswahl für „Neue Einheit“: jedes Gebäude; Objekte ohne Gebäude bekommen beim Anlegen das Standardgebäude.
   const buildingOpts = properties.flatMap((p) =>
@@ -71,7 +66,6 @@ export default async function UnitsPage() {
     await prisma.importPreset.findMany({ where: { tenantId: user.tenantId, entity: "unit" }, orderBy: { createdAt: "asc" } })
   ).map((p) => ({ id: p.id, name: p.name, mapping: p.mapping as Record<string, number> }));
 
-  const personOpts = persons.map((p) => ({ value: p.id, label: `${p.firstName} ${p.lastName}`.trim() }));
   const now = new Date();
   type LeaseRow = {
     startDate: Date;
@@ -93,6 +87,18 @@ export default async function UnitsPage() {
     return l ? rentColdAt(l.rentCold, l.adjustments, now) : null;
   };
   const perSqm = (rent: number | null, area: unknown) => (rent != null && Number(area) > 0 ? rent / Number(area) : null);
+  const paged = tablePage(
+    units.map((u) => {
+      const rent = currentRent(u.leases);
+      return {
+        sort: { unit: unitSortKey(`${u.building.property.name} ${u.building.name}`, u.label), type: t(`unitType.${u.type}`), property: unitSortKey(u.building.property.name, u.label), building: unitSortKey(`${u.building.name}`, u.label), area: Number(u.area), status: occupied(u.leases) ? 0 : 1, tenant: tenantNames(u.leases) || null, rent, sqm: perSqm(rent, u.area) },
+        search: `${u.label} ${u.building.property.name} ${u.building.name} ${t(`unitType.${u.type}`)} ${tenantNames(u.leases)}`,
+        filter: { property: u.building.property.id, type: u.type, status: occupied(u.leases) ? "occupied" : "vacant" },
+      };
+    }),
+    sp,
+    { defaultSort: "unit:asc" },
+  );
 
   return (
     <div className="space-y-6">
@@ -115,7 +121,7 @@ export default async function UnitsPage() {
           {units.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("units.empty")}</p>
           ) : (
-            <DataTable csvName={t("units.title")} defaultSort="unit:asc" filters={[{ col: "property", label: t("units.property"), options: properties.map((x) => ({ value: x.id, label: x.name })) }, { col: "type", label: t("fields.type"), options: [...new Set(units.map((u) => u.type))].map((k) => ({ value: k, label: t(`unitType.${k}`) })) }, { col: "status", label: t("units.status"), options: [{ value: "occupied", label: t("units.occupied") }, { value: "vacant", label: t("units.vacant") }] }]}>
+            <DataTable csvName={t("units.title")} defaultSort="unit:asc" paged={{ visible: paged.visible, total: paged.total, page: paged.page, pages: paged.pages }} filters={[{ col: "property", label: t("units.property"), options: properties.map((x) => ({ value: x.id, label: x.name })) }, { col: "type", label: t("fields.type"), options: [...new Set(units.map((u) => u.type))].map((k) => ({ value: k, label: t(`unitType.${k}`) })) }, { col: "status", label: t("units.status"), options: [{ value: "occupied", label: t("units.occupied") }, { value: "vacant", label: t("units.vacant") }] }]}>
 <Table>
               <TableHeader>
                 <TableRow>
@@ -132,11 +138,12 @@ export default async function UnitsPage() {
                 </TableRow>
               </TableHeader>
               <DataBody colSpan={10}>
-                {units.map((u) => {
+                {paged.idx.map((i) => {
+                  const u = units[i];
                   const rent = currentRent(u.leases);
                   const sqm = perSqm(rent, u.area);
                   return (
-                  <DataRow key={u.id} sort={{ unit: unitSortKey(`${u.building.property.name} ${u.building.name}`, u.label), type: t(`unitType.${u.type}`), property: unitSortKey(u.building.property.name, u.label), building: unitSortKey(`${u.building.name}`, u.label), area: Number(u.area), status: occupied(u.leases) ? 0 : 1, tenant: tenantNames(u.leases) || null, rent, sqm }} search={`${u.label} ${u.building.property.name} ${u.building.name} ${t(`unitType.${u.type}`)} ${tenantNames(u.leases)}`} filter={{ property: u.building.property.id, type: u.type, status: occupied(u.leases) ? "occupied" : "vacant" }}>
+                  <DataRow key={u.id} sort={{}}>
                     <TableCell className="font-medium">
                       <Link href={`/units/${u.id}`} className="hover:underline">
                         {u.label}
@@ -163,30 +170,9 @@ export default async function UnitsPage() {
                     <TableCell>
                       <div className="flex justify-end gap-1">
                         {!occupied(u.leases) && (
-                          <LeaseDialog
-                            presetUnitId={u.id}
-                            persons={personOpts}
-                            customDefs={leaseDefs}
-                            triggerLabel={t("units.assignTenant")}
-                          />
+                          <LazyDialog load={loadLeaseDialog} id={`unit:${u.id}`} trigger={{ label: t("units.assignTenant"), icon: <UserPlus className="size-4" /> }} />
                         )}
-                        <UnitDialog
-                          buildingId={u.buildingId}
-                          customDefs={customDefs}
-                          unit={{
-                            id: u.id,
-                            label: u.label,
-                            type: u.type,
-                            area: String(u.area),
-                            rooms: u.rooms ? String(u.rooms) : undefined,
-                            mea: u.mea != null ? String(u.mea) : undefined,
-                            excludeFromOccupancy: u.excludeFromOccupancy,
-                            wohnlage: u.wohnlage,
-                            rentIndexAdjust: u.rentIndexAdjust != null ? String(u.rentIndexAdjust) : undefined,
-                            rentIndexNote: u.rentIndexNote,
-                            custom: (u.custom as Record<string, string>) ?? {},
-                          }}
-                        />
+                        <LazyDialog load={loadUnitDialog} id={u.id} />
                         <DeleteButton action={deleteUnit} id={u.id} />
                       </div>
                     </TableCell>

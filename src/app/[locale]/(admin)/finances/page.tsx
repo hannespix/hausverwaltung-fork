@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { BankConnectButton, SyncAllButton } from "@/components/bank-sync";
 import { Pager } from "@/components/pager";
 import type { Prisma } from "@prisma/client";
-import { compareSortValues, parseSort, unitSortKey, type SortValue } from "@/lib/data-table";
+import { parseSort } from "@/lib/data-table";
 import { cn } from "@/lib/utils";
 import { money, date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
@@ -15,13 +15,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
-import { Download, Printer } from "lucide-react";
+import { Download, Plus, Printer, Wallet } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import {
   AccountDialog,
   GenerateDialog,
-  ChargeDialog,
-  PaymentDialog,
   MandateDialog,
   CamtDialog,
 } from "@/components/finance-dialogs";
@@ -29,7 +27,9 @@ import { ExpenseRulesCard } from "@/components/expense-rules";
 import { DeleteButton } from "@/components/delete-button";
 import { DunningDialog } from "@/components/dunning-dialog";
 import { configuredProviders } from "@/server/letters";
-import { PaymentEditDialog } from "@/components/payment-dialog-edit";
+import { LazyDialog } from "@/components/lazy-dialog";
+import { loadChargeDialog, loadPaymentDialog, loadPaymentEditDialog } from "@/server/actions/dialogs";
+import { chargeYears, isChargeSort, openItemsPage, totalOpen as sumOpen } from "@/server/open-items";
 import { summarizeTransactions, txnWhere, type TxnFilter } from "@/lib/transactions";
 import { deleteCharge, deleteAccount, deleteMandate, deletePayment, seedDefaultAccounts } from "@/server/actions/finances";
 import { deleteBankLink } from "@/server/actions/banking";
@@ -50,22 +50,6 @@ const PAYMENT_ORDER: Record<string, (dir: "asc" | "desc") => Prisma.PaymentOrder
   counterparty: (dir) => ({ counterparty: { sort: dir, nulls: "last" } }),
   reference: (dir) => ({ reference: { sort: dir, nulls: "last" } }),
   amount: (dir) => ({ amount: dir }),
-};
-
-type ChargeRow = {
-  c: { period: Date; dueDate: Date; type: string; amount: unknown; lease: { unit: { label: string; building: { property: { name: string } } } } | null };
-  open: number;
-  status: string;
-};
-// Sortierwerte der Sollstellungen
-const CHARGE_SORT: Record<string, (r: ChargeRow) => SortValue> = {
-  period: (r) => r.c.period.getTime(),
-  type: (r) => r.c.type,
-  unit: (r) => (r.c.lease ? unitSortKey(r.c.lease.unit.building.property.name, r.c.lease.unit.label) : null),
-  amount: (r) => Number(r.c.amount),
-  open: (r) => r.open,
-  due: (r) => r.c.dueDate.getTime(),
-  status: (r) => ["OVERDUE", "OPEN", "PARTIAL", "PAID"].indexOf(r.status),
 };
 
 export default async function FinancesPage({
@@ -94,53 +78,48 @@ export default async function FinancesPage({
   const df = await getDateLocale(locale);
   const tenantId = user.tenantId;
   const payWhere = { tenantId, ...txnWhere(txnFilter) };
-  const letterProviders = await configuredProviders(tenantId); // Mahnung per Brief (#78)
 
-  const [charges, accounts, mandates, leases, persons, bankConnector, bankLinks, payments, paymentCount, paymentSums, allDocuments, unassigned] = await Promise.all([
-    prisma.charge.findMany({
-      where: { tenantId },
-      include: {
-        payments: { select: { amount: true } },
-        dunnings: { select: { level: true } },
-        lease: { include: { unit: { include: { building: { include: { property: true } } } }, renters: { include: { person: true } } } },
-      },
-      orderBy: [{ dueDate: "desc" }],
-    }),
+  // Jeder Reiter lädt nur, was er zeigt; offene Salden rechnet die Datenbank (server/open-items)
+  const [charges, years, totalOpen, letterProviders, accounts, mandates, leases, persons, bankConnector, bankLinks, payments, paymentCount, paymentSums] = await Promise.all([
+    tab === "charges"
+      ? openItemsPage(
+          tenantId,
+          { status: statusFilter, type: typeFilter, leaseId: leaseFilter, year: Number(yearFilter) || undefined },
+          sort && isChargeSort(sort.col) ? sort : null,
+          { page: sp.page, pageSize: PAGE_SIZE },
+        )
+      : { rows: [], count: 0, page: 1, pages: 1 },
+    tab === "charges" ? chargeYears(tenantId) : [],
+    sumOpen(tenantId),
+    tab === "charges" ? configuredProviders(tenantId) : [], // Mahnung per Brief (#78)
     prisma.account.findMany({ where: { tenantId }, orderBy: { createdAt: "asc" } }),
-    prisma.sepaMandate.findMany({ where: { tenantId }, include: { person: true }, orderBy: { createdAt: "desc" } }),
-    prisma.lease.findMany({ where: { tenantId }, include: { unit: { include: { building: { include: { property: true } } } } } }),
-    prisma.person.findMany({ where: { tenantId }, orderBy: [{ lastName: "asc" }] }),
+    tab === "mandates" ? prisma.sepaMandate.findMany({ where: { tenantId }, include: { person: true }, orderBy: { createdAt: "desc" } }) : [],
+    tab === "charges"
+      ? prisma.lease.findMany({ where: { tenantId }, select: { id: true, unit: { select: { label: true, building: { select: { property: { select: { name: true } } } } } } } })
+      : [],
+    tab === "mandates" ? prisma.person.findMany({ where: { tenantId }, orderBy: [{ lastName: "asc" }], select: { id: true, firstName: true, lastName: true } }) : [],
     prisma.bankConnector.findUnique({ where: { tenantId } }),
     prisma.bankLink.findMany({ where: { tenantId }, include: { account: { select: { name: true } } }, orderBy: { createdAt: "asc" } }),
     // Kontobewegungen (Zahlungen) inkl. Konto, zugeordneter Sollstellung und Belegen (#23).
-    prisma.payment.findMany({
+    tab !== "payments" ? [] : prisma.payment.findMany({
       where: payWhere,
       include: {
         account: { select: { name: true } },
         // Mieter der Sollstellung als Gegenseite für manuell erfasste Zahlungen (#60)
         charge: { select: { type: true, lease: { select: { renters: { select: { person: { select: { firstName: true, lastName: true } } } } } } } },
         documents: { select: { id: true, name: true } },
-        // Aufteilung (#106): alle Teile der ursprünglichen Buchung für die Zuordnung im Dialog
-        splits: { select: { amount: true, chargeId: true } },
-        splitFrom: { select: { amount: true, chargeId: true, splits: { select: { amount: true, chargeId: true } } } },
+        // Aufteilung (#106): Teilbuchungen lassen sich keinem Gesellschafter zuordnen
+        splits: { select: { id: true } },
+        splitFrom: { select: { id: true } },
         // Gesellschafter-Buchung (Issue 05): Einlage, Entnahme oder Erstattung
         partnerEntry: { select: { id: true, type: true, partner: { select: { person: { select: { firstName: true, lastName: true } } } } } },
       },
       orderBy: [PAYMENT_ORDER[paySort.col](paySort.dir), { date: "desc" }, { id: "asc" }],
-      skip: tab === "payments" ? (page - 1) * PAGE_SIZE : 0,
-      take: tab === "payments" ? PAGE_SIZE : 0,
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
     }),
-    prisma.payment.count({ where: payWhere }),
-    prisma.payment.groupBy({ by: ["direction"], where: payWhere, _sum: { amount: true } }),
-    prisma.document.findMany({ where: { tenantId }, select: { id: true, name: true }, orderBy: { createdAt: "desc" } }),
-    // Nicht zugeordnete Eingänge (Bank-Sync/Import) zum Zuordnen an einer Sollstellung (#106).
-    // ponytail: die neuesten 300; ältere über die Suche in Kontobewegungen + Bearbeiten.
-    prisma.payment.findMany({
-      where: { tenantId, direction: "EINGANG", chargeId: null },
-      select: { id: true, date: true, amount: true, counterparty: true, reference: true },
-      orderBy: { date: "desc" },
-      take: 300,
-    }),
+    tab === "payments" ? prisma.payment.count({ where: payWhere }) : 0,
+    tab === "payments" ? prisma.payment.groupBy({ by: ["direction"], where: payWhere, _sum: { amount: true } }) : [],
   ]);
   // Ein-/Ausgang/Saldo über alle Kontobewegungen, nicht nur die aktuelle Seite.
   const txnSummary = summarizeTransactions(
@@ -149,37 +128,31 @@ export default async function FinancesPage({
   const isAdmin = user.role === "ADMIN";
   const linkByAccount = new Map(bankLinks.map((l) => [l.accountId, l]));
 
-  const now = new Date();
-  const rows = charges.map((c) => {
-    const paid = c.payments.reduce((a, p) => a + Number(p.amount), 0);
-    const open = Number(c.amount) - paid;
-    let status: "OPEN" | "PARTIAL" | "PAID" | "OVERDUE";
-    if (open <= 0.001) status = "PAID";
-    else if (c.dueDate < now) status = "OVERDUE";
-    else status = paid > 0 ? "PARTIAL" : "OPEN";
-    const dunLevel = c.dunnings.reduce((m, d) => Math.max(m, d.level), 0);
-    return { c, paid, open, status, dunLevel };
-  });
-  const totalOpen = rows.reduce((a, r) => a + Math.max(0, r.open), 0);
   const STATUSES = ["OPEN", "PARTIAL", "PAID", "OVERDUE"];
   const CHARGE_TYPES = ["MIETE", "NEBENKOSTEN", "HAUSGELD", "KAUTION", "SONSTIGES"];
-  const years = [...new Set(charges.map((c) => c.period.getUTCFullYear()))].sort((a, b) => b - a);
-  const visibleRows = rows.filter(
-    (r) =>
-      (statusFilter === "ALL" || (statusFilter === "UNPAID" ? r.status !== "PAID" : r.status === statusFilter)) &&
-      (!typeFilter || r.c.type === typeFilter) &&
-      (!leaseFilter || r.c.leaseId === leaseFilter) &&
-      (!yearFilter || r.c.period.getUTCFullYear() === Number(yearFilter)),
+  // Vertrag, Mieter und Mahnstufe nur für die Sollstellungen der Seite
+  const chargeDetails = new Map(
+    (charges.rows.length
+      ? await prisma.charge.findMany({
+          where: { tenantId, id: { in: charges.rows.map((r) => r.id) } },
+          select: {
+            id: true, leaseId: true, type: true, period: true, dueDate: true, amount: true, description: true,
+            dunnings: { select: { level: true } },
+            lease: {
+              select: {
+                unit: { select: { id: true, label: true, building: { select: { property: { select: { name: true } } } } } },
+                renters: { select: { person: { select: { firstName: true, lastName: true, email: true } } } },
+              },
+            },
+          },
+        })
+      : []
+    ).map((c) => [c.id, c]),
   );
-  // Sortierung der Sollstellungen im Speicher (Status und Offen werden berechnet); Standard: Fälligkeit, neueste zuerst
-  const chargeSort = sort && CHARGE_SORT[sort.col] ? sort : null;
-  if (chargeSort) {
-    const key = CHARGE_SORT[chargeSort.col];
-    visibleRows.sort((a, b) => compareSortValues(key(a), key(b), chargeSort.dir));
-  }
-  // ponytail: Status wird je Sollstellung berechnet, daher Filter + Seiten im Speicher; Spalten in DB, wenn das zu groß wird.
-  const chargePages = Math.max(1, Math.ceil(visibleRows.length / PAGE_SIZE));
-  const pagedRows = visibleRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const pagedRows = charges.rows.flatMap((r) => {
+    const c = chargeDetails.get(r.id);
+    return c ? [{ c, open: r.open, status: r.status, dunLevel: c.dunnings.reduce((m, d) => Math.max(m, d.level), 0) }] : [];
+  });
   const paymentPages = Math.max(1, Math.ceil(paymentCount / PAGE_SIZE));
   const toReview = tab === "payments" ? await prisma.payment.count({ where: { tenantId, reviewedAt: null, splitFromId: null } }) : 0;
   const filters = { status: statusFilter, type: typeFilter, lease: leaseFilter, year: yearFilter };
@@ -199,43 +172,7 @@ export default async function FinancesPage({
     label: `${l.unit.building.property.name} · ${l.unit.label}`,
   }));
   const personOpts = persons.map((p) => ({ value: p.id, label: `${p.lastName}${p.firstName ? `, ${p.firstName}` : ""}` }));
-  // Je Sollstellung: passende Beträge zuerst, sonst neueste zuerst (#106).
-  const unassignedFor = (open: number) =>
-    [...unassigned]
-      .sort((a, b) => Number(Math.abs(Number(b.amount) - open) < 0.005) - Number(Math.abs(Number(a.amount) - open) < 0.005))
-      .map((p) => ({
-        value: p.id,
-        label: [date(p.date, df), money(Number(p.amount), locale, currency), p.counterparty, p.reference].filter(Boolean).join(" · "),
-      }));
-  // Offene Sollstellungen als Ziel beim Bearbeiten einer Kontobewegung (#106).
-  const chargeLabel = (c: (typeof charges)[number]) =>
-    [
-      date(c.period, df),
-      c.lease ? `${c.lease.unit.building.property.name} · ${c.lease.unit.label}` : null,
-      t(`chargeType.${c.type}`),
-      money(Number(c.amount), locale, currency),
-    ].filter(Boolean).join(" · ");
-  // Zuordnung einer Buchung (#106): alle Teile der ursprünglichen Buchung; offener Betrag je
-  // Sollstellung ohne den Anteil dieser Buchung, damit er beim Bearbeiten wieder verfügbar ist.
-  const r2 = (n: number) => Math.round(n * 100) / 100;
   const partnerOpts = tab === "payments" ? await partnerOptions(tenantId) : [];
-  const familyOf = (p: (typeof payments)[number]) => {
-    const parts = p.splitFrom ? [p.splitFrom, ...p.splitFrom.splits] : [p, ...p.splits];
-    const byCharge = new Map<string, number>();
-    for (const x of parts) if (x.chargeId) byCharge.set(x.chargeId, (byCharge.get(x.chargeId) ?? 0) + Number(x.amount));
-    return {
-      total: r2(parts.reduce((s, x) => s + Number(x.amount), 0)),
-      allocations: [...byCharge].map(([chargeId, amount]) => ({ chargeId, amount: r2(amount) })),
-    };
-  };
-  const chargeTargetsFor = (allocations: { chargeId: string; amount: number }[]) => {
-    const mine = new Map(allocations.map((a) => [a.chargeId, a.amount]));
-    return rows
-      .filter((r) => r.status !== "PAID" || mine.has(r.c.id))
-      // bereits zugeordnete zuerst, dann älteste Fälligkeit
-      .sort((a, b) => Number(mine.has(b.c.id)) - Number(mine.has(a.c.id)) || a.c.dueDate.getTime() - b.c.dueDate.getTime())
-      .map((r) => ({ value: r.c.id, label: chargeLabel(r.c), open: r2(Math.max(0, r.open) + (mine.get(r.c.id) ?? 0)) }));
-  };
 
   const filterCls = "flex h-8 rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30";
   const statusVariant = (s: string) =>
@@ -250,7 +187,7 @@ export default async function FinancesPage({
         </div>
         <div className="flex flex-wrap gap-2">
           <GenerateDialog />
-          <ChargeDialog leases={leaseOpts} />
+          <LazyDialog load={loadChargeDialog} trigger={{ label: t("finances.manualCharge"), icon: <Plus className="size-4" />, text: true, variant: "outline" }} />
         </div>
       </div>
 
@@ -283,6 +220,7 @@ export default async function FinancesPage({
             <input type="hidden" name="tab" value="charges" />
             <select
               name="status"
+              aria-label={t("leases.status")}
               defaultValue={statusFilter}
               className="flex h-8 rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30"
             >
@@ -294,6 +232,7 @@ export default async function FinancesPage({
             </select>
             <select
               name="type"
+              aria-label={t("fields.type")}
               defaultValue={typeFilter}
               className="flex h-8 rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30"
             >
@@ -304,6 +243,7 @@ export default async function FinancesPage({
             </select>
             <select
               name="lease"
+              aria-label={t("leases.title")}
               defaultValue={leaseFilter}
               className="flex h-8 max-w-48 rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30"
             >
@@ -314,6 +254,7 @@ export default async function FinancesPage({
             </select>
             <select
               name="year"
+              aria-label={t("filters.year")}
               defaultValue={yearFilter}
               className="flex h-8 rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30"
             >
@@ -326,7 +267,7 @@ export default async function FinancesPage({
           </form>
         </CardHeader>
         <CardContent className="p-0">
-          {visibleRows.length === 0 ? (
+          {charges.count === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("finances.noOpenItems")}</p>
           ) : (
             <DataTable server defaultSort="due:desc">
@@ -381,7 +322,7 @@ export default async function FinancesPage({
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center justify-end gap-1">
-                        <PaymentDialog chargeId={c.id} defaultAmount={Math.max(0, open)} accounts={accountOpts} existing={unassignedFor(open)} />
+                        <LazyDialog load={loadPaymentDialog} id={c.id} trigger={{ label: t("finances.recordPayment"), icon: <Wallet className="size-4" /> }} />
                         {status === "OVERDUE" && dunLevel < 3 && (
                           <DunningDialog
                             chargeId={c.id}
@@ -404,15 +345,7 @@ export default async function FinancesPage({
                             <Printer className="size-4" />
                           </Button>
                         )}
-                        <ChargeDialog
-                          charge={{
-                            id: c.id,
-                            period: c.period.toISOString().slice(0, 10),
-                            dueDate: c.dueDate.toISOString().slice(0, 10),
-                            amount: String(c.amount),
-                            description: c.description,
-                          }}
-                        />
+                        <LazyDialog load={loadChargeDialog} id={c.id} />
                         <DeleteButton action={deleteCharge} id={c.id} />
                       </div>
                     </TableCell>
@@ -424,7 +357,7 @@ export default async function FinancesPage({
           )}
         </CardContent>
       </Card>
-      <Pager page={page} pages={chargePages} href={(p) => href("charges", p, true)} />
+      <Pager page={charges.page} pages={charges.pages} href={(p) => href("charges", p, true)} />
         </>
       )}
       {tab === "payments" && (
@@ -452,15 +385,16 @@ export default async function FinancesPage({
               name="q"
               defaultValue={txnFilter.q}
               placeholder={t("finances.txnSearch")}
+              aria-label={t("finances.txnSearch")}
               className={cn(filterCls, "w-56")}
             />
-            <select name="acc" defaultValue={txnFilter.acc ?? ""} className={cn(filterCls, "max-w-44")}>
+            <select name="acc" aria-label={t("finances.account")} defaultValue={txnFilter.acc ?? ""} className={cn(filterCls, "max-w-44")}>
               <option value="">{t("finances.allAccounts")}</option>
               {accountOpts.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
               ))}
             </select>
-            <select name="dir" defaultValue={txnFilter.dir ?? ""} className={filterCls}>
+            <select name="dir" aria-label={t("filters.direction")} defaultValue={txnFilter.dir ?? ""} className={filterCls}>
               <option value="">{t("finances.allDirections")}</option>
               <option value="EINGANG">{t("finances.transIn")}</option>
               <option value="AUSGANG">{t("finances.transOut")}</option>
@@ -471,9 +405,9 @@ export default async function FinancesPage({
               <input type="date" name="to" defaultValue={txnFilter.to} aria-label={t("finances.dateTo")} title={t("finances.dateTo")} className={filterCls} />
             </span>
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
-              <input name="min" inputMode="decimal" defaultValue={txnFilter.min} placeholder={t("finances.amountMin")} className={cn(filterCls, "w-24")} />
+              <input name="min" inputMode="decimal" defaultValue={txnFilter.min} placeholder={t("finances.amountMin")} aria-label={t("finances.amountMin")} className={cn(filterCls, "w-24")} />
               –
-              <input name="max" inputMode="decimal" defaultValue={txnFilter.max} placeholder={t("finances.amountMax")} className={cn(filterCls, "w-24")} />
+              <input name="max" inputMode="decimal" defaultValue={txnFilter.max} placeholder={t("finances.amountMax")} aria-label={t("finances.amountMax")} className={cn(filterCls, "w-24")} />
             </span>
             <Button type="submit" size="sm" variant="outline">{t("common.search")}</Button>
             {txnFiltered && (
@@ -553,12 +487,7 @@ export default async function FinancesPage({
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center justify-end gap-1">
-                        <PaymentEditDialog
-                          payment={{ id: p.id, note: p.note, documentIds: p.documents.map((d) => d.id), ...familyOf(p) }}
-                          documents={allDocuments}
-                          charges={p.direction === "EINGANG" ? chargeTargetsFor(familyOf(p).allocations) : undefined}
-                          currency={currency}
-                        />
+                        <LazyDialog load={loadPaymentEditDialog} id={p.id} />
                         {p.partnerEntry ? (
                           <DeleteButton action={deletePartnerEntry} id={p.partnerEntry.id} label={t("partners.unassign")} description={t("partners.unassignDesc")} />
                         ) : (

@@ -3,6 +3,7 @@ import { ArrowLeft, Landmark, Mail, MapPin, Phone } from "lucide-react";
 import { getTranslations, getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { LeaseOpenItemsCard } from "@/components/lease-open-items";
 import { prisma } from "@/lib/prisma";
 import { NoteCards, NoteDialog } from "@/components/notes";
 import { Link } from "@/i18n/navigation";
@@ -203,6 +204,17 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
           }}
         />
       </div>
+
+      {/* Offene Forderungen je Vertrag, Zahlung direkt vom Mieter aus erfassen */}
+      {person.renters.map((r) => (
+        <LeaseOpenItemsCard
+          key={r.leaseId}
+          tenantId={user.tenantId}
+          leaseId={r.leaseId}
+          place={`${r.lease.unit.building.property.name} · ${r.lease.unit.label}`}
+          hideEmpty={!!r.lease.endDate && r.lease.endDate < new Date()}
+        />
+      ))}
 
       {/* Mietverhältnisse */}
       <Card>

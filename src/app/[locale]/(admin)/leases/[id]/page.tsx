@@ -3,6 +3,7 @@ import { ArrowLeft, X, Check, FileText } from "lucide-react";
 import { getTranslations, getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/rbac";
+import { LeaseOpenItemsCard } from "@/components/lease-open-items";
 import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
 import { money, date } from "@/lib/format";
@@ -176,6 +177,8 @@ export default async function LeaseDetailPage({ params }: { params: Promise<{ id
           <DeleteButton action={deleteLease} id={lease.id} />
         </div>
       </div>
+
+      <LeaseOpenItemsCard tenantId={user.tenantId} leaseId={lease.id} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Mieter */}

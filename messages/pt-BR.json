@@ -1456,7 +1456,8 @@
     "placeholder": "Imóveis, unidades, pessoas…",
     "prompt": "Informe um termo para pesquisar imóveis, unidades, pessoas e contratos.",
     "resultsFor": "{count, plural, one {# resultado} other {# resultados}} para “{q}”",
-    "noResults": "Nenhum resultado."
+    "noResults": "Nenhum resultado.",
+    "hint": "Nome, unidade, telefone, IBAN, chamado"
   },
   "setupColors": {
     "indigo": "Índigo",
@@ -3325,5 +3326,101 @@
     "component": "{name}: previsto {year}, cerca de {cost}",
     "outlookNote": "Estimativa pela vida útil usual; buscaremos orçamentos antes de decidir.",
     "costNote": "Custos sem data contam em 31 de dezembro e aparecem no relatório do quarto trimestre."
+  },
+  "paging": {
+    "label": "Páginas",
+    "pageOf": "Página {page} de {pages}",
+    "prev": "Página anterior",
+    "next": "Próxima página"
+  },
+  "lazyDialog": {
+    "loadFailed": "Não foi possível carregar a janela. Tente novamente.",
+    "notFound": "O registro não existe mais."
+  },
+  "placePicker": {
+    "label": "Unidade, inquilino ou imóvel",
+    "placeholder": "Digite: inquilino, unidade, imóvel",
+    "searching": "Buscando …",
+    "none": "Nenhum resultado",
+    "wholeProperty": "Imóvel inteiro",
+    "clear": "Remover seleção",
+    "results": "Resultados",
+    "vacant": "sem contrato vigente",
+    "failed": "A busca falhou",
+    "choose": "Escolha um resultado ou limpe o campo."
+  },
+  "leasePayment": {
+    "record": "Registrar pagamento",
+    "title": "Pagamento: {who}",
+    "book": "Lançar",
+    "allocation": "Distribuição, cobrança mais antiga primeiro",
+    "noClaims": "Nenhuma cobrança em aberto.",
+    "stillOpen": "Ainda em aberto depois",
+    "overpaid": "Pagamento a maior",
+    "overpaidHint": "O valor a maior fica sem atribuição em Finanças, Movimentações e pode ser atribuído depois.",
+    "hint": "A distribuição pode ser alterada depois em Movimentações.",
+    "openTitle": "Cobranças em aberto",
+    "due": "vence {date}",
+    "more": "e mais {count}",
+    "all": "Todas as cobranças"
+  },
+  "ticketList": {
+    "place": "Imóvel / unidade",
+    "noPlace": "sem atribuição"
+  },
+  "filters": {
+    "year": "Ano",
+    "direction": "Direção",
+    "prevMonth": "Mês anterior",
+    "nextMonth": "Próximo mês",
+    "scroll": "Tabela, rolável lateralmente"
+  },
+  "dunningRun": {
+    "title": "Devedores",
+    "subtitle": "Inquilinos com cobranças vencidas. Selecione e envie as cobranças em conjunto, uma carta por inquilino com todos os itens.",
+    "empty": "Nenhuma cobrança vencida.",
+    "tenant": "Inquilino",
+    "unit": "Unidade",
+    "open": "Vencido",
+    "items": "{count, plural, one {# item} other {# itens}}",
+    "since": "Desde",
+    "days": "{count, plural, one {# dia} other {# dias}}",
+    "level": "Nível",
+    "levelN": "Nível {level}",
+    "none": "ainda sem cobrança",
+    "next": "Cobrança",
+    "ready": "possível",
+    "from": "a partir de {date}",
+    "max": "nível máximo",
+    "stateFilter": "Cobrança",
+    "select": "Selecionar {name}",
+    "selectAll": "Selecionar todos os possíveis ({count})",
+    "clear": "Limpar seleção",
+    "selected": "{count} selecionados, {sum}",
+    "run": "Cobrar",
+    "dialogTitle": "{count, plural, one {Cobrar # inquilino} other {Cobrar # inquilinos}}",
+    "dialogHint": "Cada inquilino recebe uma carta com todos os itens que passam agora ao próximo nível (intervalo de 14 dias, no máximo nível 3). A taxa é cobrada uma vez por carta.",
+    "channel": "Envio",
+    "channelMail": "Por e-mail; sem e-mail, por carta",
+    "channelLetter": "Todos por carta",
+    "printHint": "Nenhum provedor de cartas configurado: as cartas ficam em um único PDF para impressão.",
+    "done": "{count, plural, one {# inquilino cobrado} other {# inquilinos cobrados}}",
+    "sentMail": "E-mails: {count}",
+    "sentLetter": "Cartas: {count}",
+    "outbox": "Para a caixa de saída",
+    "print": "Imprimir cartas (PDF)",
+    "skipped": "Ignorados",
+    "byProperty": "Itens em aberto por imóvel",
+    "failed": "Falha ao enviar cobranças",
+    "close": "Fechar",
+    "cancel": "Cancelar",
+    "noTenant": "sem inquilino"
+  },
+  "portalReport": {
+    "unit": "Unidade afetada",
+    "photos": "Fotos",
+    "addPhotos": "Adicionar fotos",
+    "remove": "Remover {name}",
+    "limit": "Até {count} fotos, {mb} MB cada (JPG, PNG, WebP, HEIC)."
   }
 }

@@ -3,6 +3,8 @@ import { Link } from "@/i18n/navigation";
 import { getTranslations } from "next-intl/server";
 import { Button } from "@/components/ui/button";
 import { CrudDialog } from "@/components/crud-dialog";
+import { LazyDialog } from "@/components/lazy-dialog";
+import { loadUploadDialog } from "@/server/actions/dialogs";
 import { TextField, SelectField } from "@/components/form-fields";
 import { uploadDocument, updateDocument } from "@/server/actions/documents";
 import { DOCUMENT_CATEGORIES as CATS } from "@/lib/schemas";
@@ -155,7 +157,7 @@ export async function LinkedDocs({
           {count}
         </Button>
       )}
-      <DocumentDialog properties={[]} units={[]} persons={[]} preset={{ link, ...preset }} />
+      <LazyDialog load={loadUploadDialog} id={JSON.stringify({ link, ...preset })} trigger={{ label: t("documents.uploadHere"), icon: <Paperclip className="size-4" /> }} />
     </span>
   );
 }

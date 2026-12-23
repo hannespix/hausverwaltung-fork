@@ -61,10 +61,33 @@ export async function deleteContractor(fd: FormData): Promise<void> {
 }
 
 // --- Ticket ---
+/**
+ * Zuordnungen eines Tickets prüfen: Objekt, Einheit, Handwerker und Zuständiger müssen zum Mandanten gehören.
+ * Mit Einheit gilt deren Objekt, damit beide nie auseinanderlaufen.
+ */
+async function ticketRefs(
+  tenantId: string,
+  d: { propertyId?: string; unitId?: string; contractorId?: string; assigneeId?: string },
+): Promise<{ error: string } | { propertyId: string | null; unitId: string | null; contractorId: string | null; assigneeId: string | null }> {
+  const [unit, property, contractor, assignee] = await Promise.all([
+    d.unitId ? prisma.unit.findFirst({ where: { id: d.unitId, tenantId }, select: { building: { select: { propertyId: true } } } }) : null,
+    d.propertyId ? prisma.property.findFirst({ where: { id: d.propertyId, tenantId }, select: { id: true } }) : null,
+    d.contractorId ? prisma.contractor.findFirst({ where: { id: d.contractorId, tenantId }, select: { id: true } }) : null,
+    d.assigneeId ? prisma.user.findFirst({ where: { id: d.assigneeId, tenantId }, select: { id: true } }) : null,
+  ]);
+  if (d.unitId && !unit) return { error: "Einheit nicht gefunden" };
+  if (d.propertyId && !property) return { error: "Objekt nicht gefunden" };
+  if (d.contractorId && !contractor) return { error: "Handwerker nicht gefunden" };
+  if (d.assigneeId && !assignee) return { error: "Benutzer nicht gefunden" };
+  return { propertyId: unit?.building.propertyId ?? nn(d.propertyId), unitId: nn(d.unitId), contractorId: nn(d.contractorId), assigneeId: nn(d.assigneeId) };
+}
+
 export async function createTicket(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
   const r = ticketCreateSchema.safeParse(Object.fromEntries(fd));
   if (!r.success) return fail(r.error.issues[0]?.message);
+  const refs = await ticketRefs(user.tenantId, r.data);
+  if ("error" in refs) return fail(refs.error);
   const created = await prisma.ticket.create({
     data: {
       tenantId: user.tenantId,
@@ -72,10 +95,7 @@ export async function createTicket(_p: ActionState, fd: FormData): Promise<Actio
       description: r.data.description,
       category: r.data.category,
       priority: r.data.priority,
-      propertyId: nn(r.data.propertyId),
-      unitId: nn(r.data.unitId),
-      contractorId: nn(r.data.contractorId),
-      assigneeId: nn(r.data.assigneeId),
+      ...refs,
       dueDate: r.data.dueDate,
       reminderDate: r.data.reminderDate,
     },
@@ -93,21 +113,20 @@ export async function updateTicket(_p: ActionState, fd: FormData): Promise<Actio
     select: { status: true, reporterId: true, visitAt: true, reporter: { select: { email: true } } },
   });
   if (!before) return fail("Ticket nicht gefunden");
+  const refs = await ticketRefs(user.tenantId, r.data);
+  if ("error" in refs) return fail(refs.error);
   const visitAt = r.data.visitAt ?? null;
   await prisma.ticket.updateMany({
     where: { id, tenantId: user.tenantId },
     data: {
       title: r.data.title,
-      description: r.data.description,
+      description: r.data.description ?? null, // geleerte Felder wirklich leeren
       category: r.data.category,
       priority: r.data.priority,
       status: r.data.status,
-      propertyId: nn(r.data.propertyId),
-      unitId: nn(r.data.unitId),
-      contractorId: nn(r.data.contractorId),
-      assigneeId: nn(r.data.assigneeId),
-      dueDate: r.data.dueDate,
-      reminderDate: r.data.reminderDate,
+      ...refs,
+      dueDate: r.data.dueDate ?? null,
+      reminderDate: r.data.reminderDate ?? null,
       visitAt,
     },
   });

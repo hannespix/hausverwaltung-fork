@@ -8,6 +8,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table";
 import { PersonDialog } from "@/components/entity-dialogs";
+import { LazyDialog } from "@/components/lazy-dialog";
+import { loadPersonDialog } from "@/server/actions/dialogs";
+import { tablePage, type SearchParams } from "@/lib/table-page";
 import { ImportDialog } from "@/components/import-dialog";
 import { DeleteButton } from "@/components/delete-button";
 import { deletePerson } from "@/server/actions/persons";
@@ -24,7 +27,7 @@ const ALL_STATUS = "all";
 export default async function PersonsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; status?: string; propertyId?: string }>;
+  searchParams: Promise<SearchParams & { type?: string; status?: string; propertyId?: string }>;
 }) {
   const sp = await searchParams;
   const user = await requireUser();
@@ -56,7 +59,8 @@ export default async function PersonsPage({
     prisma.person.findMany({
       where: { tenantId: user.tenantId, ...(active ? { type: active as (typeof GROUPS)[number] } : {}), ...statusWhere, ...propertyWhere },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
-      include: {
+      select: {
+        id: true, firstName: true, lastName: true, type: true, email: true, phone: true, iban: true,
         renters: {
           select: { lease: { select: { endDate: true, unit: unitSelect } } },
           orderBy: { lease: { startDate: "desc" } },
@@ -93,6 +97,21 @@ export default async function PersonsPage({
       ...p.landlordOf.filter((x) => !listed.has(x.id)).map((property) => ({ property, unit: null, ended: false })),
     ];
   };
+  const places = persons.map(placesOf);
+  const paged = tablePage(
+    persons.map((p, i) => ({
+      sort: {
+        name: `${p.lastName} ${p.firstName}`,
+        first: `${p.firstName} ${p.lastName}`,
+        group: t(`personType.${p.type}`),
+        place: places[i][0] ? unitSortKey(places[i][0].property.name, places[i][0].unit?.label ?? "") : null,
+        email: p.email,
+      },
+      search: `${p.lastName} ${p.firstName} ${t(`personType.${p.type}`)} ${places[i].map((x) => `${x.property.name}${x.unit ? ` · ${x.unit.label}` : ""}`).join(", ")} ${p.email ?? ""} ${p.phone ?? ""} ${p.iban ?? ""}`,
+    })),
+    sp,
+    { defaultSort: "name:asc" },
+  );
 
   return (
     <div className="space-y-6">
@@ -170,7 +189,7 @@ export default async function PersonsPage({
           {persons.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground">{t("persons.empty")}</p>
           ) : (
-            <DataTable csvName={t("persons.title")} defaultSort="name:asc">
+            <DataTable csvName={t("persons.title")} defaultSort="name:asc" paged={{ visible: paged.visible, total: paged.total, page: paged.page, pages: paged.pages }}>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -184,21 +203,10 @@ export default async function PersonsPage({
                 </TableRow>
               </TableHeader>
               <DataBody colSpan={7}>
-                {persons.map((p) => {
-                  const places = placesOf(p);
-                  const placeText = places.map((x) => `${x.property.name}${x.unit ? ` · ${x.unit.label}` : ""}`).join(", ");
+                {paged.idx.map((i) => {
+                  const p = persons[i];
                   return (
-                  <DataRow
-                    key={p.id}
-                    sort={{
-                      name: `${p.lastName} ${p.firstName}`,
-                      first: `${p.firstName} ${p.lastName}`,
-                      group: t(`personType.${p.type}`),
-                      place: places[0] ? unitSortKey(places[0].property.name, places[0].unit?.label ?? "") : null,
-                      email: p.email,
-                    }}
-                    search={`${p.lastName} ${p.firstName} ${t(`personType.${p.type}`)} ${placeText} ${p.email ?? ""} ${p.phone ?? ""} ${p.iban ?? ""}`}
-                  >
+                  <DataRow key={p.id} sort={{}}>
                     <TableCell className="font-medium">
                       <Link href={`/persons/${p.id}`} className="hover:underline">
                         {p.lastName}
@@ -209,8 +217,8 @@ export default async function PersonsPage({
                       <Badge variant="outline">{t(`personType.${p.type}`)}</Badge>
                     </TableCell>
                     <TableCell className="min-w-48 whitespace-normal">
-                      {places.length === 0 && <span className="text-muted-foreground">{t("common.none")}</span>}
-                      {places.map(({ property, unit, ended }) => (
+                      {places[i].length === 0 && <span className="text-muted-foreground">{t("common.none")}</span>}
+                      {places[i].map(({ property, unit, ended }) => (
                         <div key={unit?.id ?? property.id} className={ended ? "text-muted-foreground" : undefined}>
                           <Link href={`/properties/${property.id}`} className="hover:underline">{property.name}</Link>
                           {unit && <> · <Link href={`/units/${unit.id}`} className="hover:underline">{unit.label}</Link></>}
@@ -230,23 +238,7 @@ export default async function PersonsPage({
                     </TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-1">
-                        <PersonDialog
-                          customDefs={customDefs}
-                          person={{
-                            id: p.id,
-                            firstName: p.firstName,
-                            lastName: p.lastName,
-                            salutation: p.salutation,
-                            email: p.email,
-                            phone: p.phone,
-                            type: p.type,
-                            note: p.note,
-                            iban: p.iban,
-                            accountHolder: p.accountHolder,
-                            address: p.address,
-                            custom: (p.custom as Record<string, string>) ?? {},
-                          }}
-                        />
+                        <LazyDialog load={loadPersonDialog} id={p.id} />
                         <DeleteButton action={deletePerson} id={p.id} />
                       </div>
                     </TableCell>
