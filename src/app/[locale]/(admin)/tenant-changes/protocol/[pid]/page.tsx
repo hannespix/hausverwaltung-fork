@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getTranslations, getLocale } from "next-intl/server";
 import { ArrowLeft, FileText } from "lucide-react";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
 import { date } from "@/lib/format";
@@ -26,7 +26,7 @@ export default async function ProtocolPage({
   params: Promise<{ pid: string }>;
 }) {
   const { pid } = await params;
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const locale = await getLocale();
   const df = await getDateLocale(locale);

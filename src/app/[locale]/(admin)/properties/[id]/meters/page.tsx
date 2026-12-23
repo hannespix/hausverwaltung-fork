@@ -3,7 +3,7 @@ import { getTranslations, getLocale } from "next-intl/server";
 import { date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { notFound } from "next/navigation";
-import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { requireStaff, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
@@ -33,7 +33,7 @@ export default async function PropertyMetersPage({
   const { id } = await params;
   const sp = await searchParams;
   const status = (FILTERS as readonly string[]).includes(sp.status ?? "") ? (sp.status as (typeof FILTERS)[number]) : "active";
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const canWrite = roleAllows(user.role, WRITE_ROLES);
   const df = await getDateLocale(await getLocale());

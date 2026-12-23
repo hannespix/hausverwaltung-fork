@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { getTranslations, getLocale } from "next-intl/server";
 import { getDateLocale } from "@/lib/date-locale";
-import { requireUser, assignableRoles, canDeleteUser } from "@/lib/rbac";
+import { requireStaff, assignableRoles, canDeleteUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { UserDialog, EditUserDialog, ResetPasswordDialog } from "@/components/user-dialogs";
+import { UserDialog, EditUserDialog, ResetPasswordDialog, ResetTwoFactorDialog } from "@/components/user-dialogs";
 import { SettingsConfig } from "@/components/settings-config";
 import { OutboxConfig } from "@/components/outbox-config";
 import { NotifyConfig } from "@/components/notify-config";
@@ -40,7 +40,7 @@ import { BankConnectorConfig } from "@/components/bank-sync";
 import { dateTime } from "@/lib/format";
 
 export default async function SettingsPage() {
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
 
   const isAdmin = user.role === "ADMIN";
@@ -116,6 +116,7 @@ export default async function SettingsPage() {
                 <TableCell className="text-muted-foreground">{u.email}</TableCell>
                 <TableCell>
                   <Badge variant="outline">{t(`userRole.${u.role}`)}</Badge>
+                  {u.totpEnabledAt && <Badge variant="secondary" className="ml-1">{t("security.badge")}</Badge>}
                 </TableCell>
                 {canManage && (
                   <TableCell>
@@ -134,6 +135,7 @@ export default async function SettingsPage() {
                           <ResetPasswordDialog id={u.id} />
                         </>
                       )}
+                      {u.id !== user.id && u.totpEnabledAt && assignableRoles(user.role).includes(u.role) && <ResetTwoFactorDialog id={u.id} name={u.name} />}
                       {canDeleteUser(user, u.role, u.id) && <DeleteButton action={deleteUser} id={u.id} />}
                     </div>
                   </TableCell>

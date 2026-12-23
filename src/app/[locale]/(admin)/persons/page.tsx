@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -27,7 +27,7 @@ export default async function PersonsPage({
   searchParams: Promise<{ type?: string; status?: string; propertyId?: string }>;
 }) {
   const sp = await searchParams;
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const type = sp.type ?? "MIETER";
   const active = GROUPS.includes(type as (typeof GROUPS)[number]) ? type : undefined;

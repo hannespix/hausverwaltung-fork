@@ -2,7 +2,7 @@ import { getTenantCurrency } from "@/lib/tenant-currency";
 import { ArrowLeft, Gauge, FileSignature } from "lucide-react";
 import { getTranslations, getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { requireStaff, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { NoteCards, NoteDialog } from "@/components/notes";
 import { Link } from "@/i18n/navigation";
@@ -32,7 +32,7 @@ export default async function UnitDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const user = await requireUser();
+  const user = await requireStaff();
   // Notizen (#89)
   const notes = await prisma.note.findMany({
     where: { tenantId: user.tenantId, unitId: id },

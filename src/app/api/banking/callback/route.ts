@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/rbac";
+import { requireWriter } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { decryptSecret } from "@/lib/crypto";
 import * as eb from "@/lib/adapters/enablebanking";
@@ -8,7 +8,7 @@ import { syncLink } from "@/lib/bank-sync";
 // Rückleitung von der Bank nach dem Consent. Erstellt Session + verknüpft die
 // Bankkonten mit (neu angelegten) HaVeWa-Konten.
 export async function GET(req: Request) {
-  const user = await requireUser();
+  const user = await requireWriter();
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");

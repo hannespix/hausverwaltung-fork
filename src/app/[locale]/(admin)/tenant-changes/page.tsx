@@ -1,5 +1,5 @@
 import { getTranslations, getLocale } from "next-intl/server";
-import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { requireStaff, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
 import { money, date } from "@/lib/format";
@@ -23,7 +23,7 @@ const fullName = (p: { firstName: string; lastName: string }) =>
 
 /** Laufende und abgeschlossene Mieterwechsel (Issue 06) mit Phase, offenen Punkten, Leerstand und entgangener Miete. */
 export default async function TenantChangesPage() {
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const locale = await getLocale();
   const df = await getDateLocale(locale);

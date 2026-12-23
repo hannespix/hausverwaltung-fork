@@ -2,7 +2,7 @@ import { getTenantCurrency } from "@/lib/tenant-currency";
 import { ArrowLeft, X, Check, FileText } from "lucide-react";
 import { getTranslations, getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
 import { money, date } from "@/lib/format";
@@ -61,7 +61,7 @@ import {
 
 export default async function LeaseDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const locale = await getLocale();
   const currency = await getTenantCurrency(user.tenantId);

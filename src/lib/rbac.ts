@@ -1,5 +1,6 @@
 import type { UserRole } from "@prisma/client";
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { actingTenantId } from "@/lib/acting-tenant";
@@ -36,7 +37,11 @@ export type SessionUser = {
 /** Server-Guard: liefert den User oder leitet zum Login. */
 export async function requireUser(): Promise<SessionUser> {
   const session = await auth();
-  if (!session?.user) redirect("/login");
+  if (!session?.user) {
+    // Cookie da, Sitzung aber ungültig (widerrufen, Benutzer gelöscht): aufräumen und mit Hinweis zum Login
+    const stale = (await cookies()).getAll().some((c) => c.name.includes("authjs.session-token"));
+    redirect(stale ? "/api/session/reset" : "/login");
+  }
   const u = session.user;
   const tenantId = await actingTenantId(u);
   // Veraltete Sitzung: abmelden und mit Hinweis zum Login (statt Serverfehler)
@@ -50,6 +55,22 @@ export async function requireUser(): Promise<SessionUser> {
     name: u.name,
     email: u.email,
   };
+}
+
+/**
+ * Darf die Rolle in die Verwalter-App? Portal-Rollen nicht, auch nicht der BEIRAT: seine Rechte enden an
+ * den WEG-Objekten, in denen er selbst Eigentümer ist (siehe lib/board).
+ */
+export const isStaff = (role: UserRole) => roleAllows(role, WRITE_ROLES);
+
+/**
+ * Guard für jede Seite unter (admin), als Erstes aufzurufen. Der Schutz im Layout genügt nicht:
+ * Next rendert Seite und Layout nebeneinander und schickt die Daten der Seite trotz Weiterleitung mit.
+ */
+export async function requireStaff(): Promise<SessionUser> {
+  const user = await requireUser();
+  if (!isStaff(user.role)) redirect("/portal");
+  return user;
 }
 
 /** Guard: nur Instanz-Admins (Mandantenverwaltung). */

@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { auth } from "@/auth";
 import { actingTenantId } from "@/lib/acting-tenant";
 import { prisma } from "@/lib/prisma";
+import { isStaff } from "@/lib/rbac";
 import { readFile } from "@/lib/storage";
 
 // Noch nicht übernommener Anhang einer eingehenden Mail (#52). Nur für die
@@ -9,7 +10,7 @@ import { readFile } from "@/lib/storage";
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session?.user) return new Response("Unauthorized", { status: 401 });
-  if (["MIETER", "EIGENTUEMER", "HANDWERKER"].includes(session.user.role)) return new Response("Forbidden", { status: 403 });
+  if (!isStaff(session.user.role)) return new Response("Forbidden", { status: 403 });
 
   const { id } = await params;
   const tenantId = await actingTenantId(session.user);

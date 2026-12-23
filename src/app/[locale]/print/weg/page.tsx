@@ -2,6 +2,7 @@ import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { requireRole, WRITE_ROLES } from "@/lib/rbac";
+import { boardProperties } from "@/lib/board";
 import { money, decimal } from "@/lib/format";
 import { computeWeg } from "@/server/weg";
 import { PrintButton } from "@/components/print-button";
@@ -22,6 +23,8 @@ export default async function PrintWegPage({
   const propertyId = sp.propertyId;
   const year = Number(sp.year) || new Date().getFullYear();
   if (!propertyId) notFound();
+  // Beirat nur für die eigene Gemeinschaft
+  if (user.role === "BEIRAT" && !(await boardProperties(user)).some((p) => p.id === propertyId)) notFound();
 
   const weg = await computeWeg(user.tenantId, propertyId, year);
   const { property, owners, costs, scopes, subcommunities, reserves, actualTotal, unassigned } = weg;

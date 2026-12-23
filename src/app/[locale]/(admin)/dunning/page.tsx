@@ -1,6 +1,6 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ export default async function DunningPage({
   searchParams: Promise<{ minDays?: string }>;
 }) {
   const sp = await searchParams;
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const locale = await getLocale();
   const currency = await getTenantCurrency(user.tenantId);

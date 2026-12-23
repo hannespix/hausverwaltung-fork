@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { requireStaff, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Card, CardContent } from "@/components/ui/card";
 import { NoteCards, NoteDialog } from "@/components/notes";
@@ -11,7 +11,7 @@ export default async function NotesPage({
   searchParams: Promise<{ q?: string; prop?: string; unit?: string; person?: string }>;
 }) {
   const sp = await searchParams;
-  const user = await requireUser();
+  const user = await requireStaff();
   const canWrite = roleAllows(user.role, WRITE_ROLES);
   const t = await getTranslations();
   const tenantId = user.tenantId;

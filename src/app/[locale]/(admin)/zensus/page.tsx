@@ -1,6 +1,6 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { money } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +10,7 @@ import { DataTable, DataBody, DataRow, SortHead } from "@/components/data-table"
 import { unitSortKey } from "@/lib/data-table";
 
 export default async function ZensusPage() {
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const locale = await getLocale();
   const currency = await getTenantCurrency(user.tenantId);

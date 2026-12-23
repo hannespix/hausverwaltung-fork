@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { auth } from "@/auth";
 import { actingTenantId } from "@/lib/acting-tenant";
 import { prisma } from "@/lib/prisma";
+import { isStaff } from "@/lib/rbac";
 import { readFile } from "@/lib/storage";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -11,13 +12,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const { id } = await params;
   const tenantId = (await actingTenantId(session.user));
-  const role = session.user.role;
 
   // Portal-Rollen dürfen nur Dokumente laden, die ausdrücklich ihrer Person
   // zugeordnet sind. Objekt-/Wohnungs-Dokumente ohne Personenbezug (Steuer,
   // Versicherung, Kauf …) bleiben intern (Datenschutz, siehe Portal-Liste).
   let where: import("@prisma/client").Prisma.DocumentWhereInput = { id, tenantId };
-  if (role === "MIETER" || role === "EIGENTUEMER" || role === "HANDWERKER") {
+  if (!isStaff(session.user.role)) {
     const u = await prisma.user.findUnique({ where: { id: session.user.id }, select: { personId: true } });
     const personId = u?.personId ?? "__none__";
     // dazu Abrechnungen der eigenen Mietverträge, wie in der Portal-Liste (#198): auch für Mitmieter

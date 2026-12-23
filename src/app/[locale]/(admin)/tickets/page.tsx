@@ -1,5 +1,5 @@
 import { getTranslations, getLocale } from "next-intl/server";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
@@ -23,7 +23,7 @@ import { PhoneLink } from "@/components/phone-link";
 import { Link } from "@/i18n/navigation";
 
 export default async function TicketsPage() {
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const locale = await getLocale();
   const df = await getDateLocale(locale);

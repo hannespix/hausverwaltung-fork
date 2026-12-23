@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Download } from "lucide-react";
 import { Link } from "@/i18n/navigation";
@@ -14,7 +14,7 @@ import { DeleteButton } from "@/components/delete-button";
 import { deleteProperty } from "@/server/actions/objects";
 
 export default async function PropertiesPage() {
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
 
   const [properties, customDefs] = await Promise.all([

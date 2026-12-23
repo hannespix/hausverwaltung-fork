@@ -1,6 +1,6 @@
 import { getTranslations, getLocale } from "next-intl/server";
 import { ChevronLeft, ChevronRight, Wrench, Gavel, CalendarDays, FileText, User, AlarmClock } from "lucide-react";
-import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { requireStaff, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { loadDeadlines } from "@/server/deadlines";
 import { CalendarFeedCard } from "@/components/calendar-feed-card";
 import { prisma } from "@/lib/prisma";
@@ -22,7 +22,7 @@ export default async function CalendarPage({
   searchParams: Promise<{ year?: string; month?: string }>;
 }) {
   const sp = await searchParams;
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const locale = await getLocale();
   const df = await getDateLocale(locale);

@@ -5,7 +5,7 @@ import { AddBookingDialog, BookingList } from "@/components/cost-bookings";
 import { getDateLocale } from "@/lib/date-locale";
 import { getTranslations, getLocale } from "next-intl/server";
 import { CalendarRange, ChevronRight, CircleAlert, FileText, Lock, Printer, TriangleAlert } from "lucide-react";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { money } from "@/lib/format";
 import { computeStatement } from "@/server/statements";
@@ -38,7 +38,7 @@ export default async function StatementsPage({
   searchParams: Promise<{ propertyId?: string; year?: string }>;
 }) {
   const sp = await searchParams;
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const locale = await getLocale();
   const currency = await getTenantCurrency(user.tenantId);

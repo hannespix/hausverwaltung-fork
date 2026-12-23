@@ -1,6 +1,6 @@
 import { getTranslations, getLocale } from "next-intl/server";
 import { Send, Mail, Paperclip, Reply, Check, CircleDot, FileText, Pause } from "lucide-react";
-import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { requireStaff, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { Link } from "@/i18n/navigation";
 import { prisma } from "@/lib/prisma";
 import { date, dateTime } from "@/lib/format";
@@ -36,7 +36,7 @@ import { configuredProviders, letterRecipients, senderLines } from "@/server/let
 export default async function EmailPage({ searchParams }: { searchParams: Promise<{ box?: string; to?: string }> }) {
   const { box: sp, to: composeTo } = await searchParams;
   const box = sp === "out" || sp === "in" || sp === "letters" ? sp : "threads";
-  const user = await requireUser();
+  const user = await requireStaff();
   const canWrite = roleAllows(user.role, WRITE_ROLES);
   const t = await getTranslations();
   const locale = await getLocale();

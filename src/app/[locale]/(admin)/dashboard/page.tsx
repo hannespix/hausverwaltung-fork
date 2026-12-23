@@ -22,7 +22,7 @@ import { SECTION_TILES, STAT_TILES, isStatTile, normalizeTiles, type TileKey } f
 import { TilePicker } from "@/components/dashboard-tiles";
 import { saveDashboardTiles } from "@/server/actions/dashboard";
 import { Link } from "@/i18n/navigation";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { money, date, intlLocale } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
@@ -51,7 +51,7 @@ import { MonthlyBars, OccupancyDonut } from "@/components/dashboard-charts";
 import { ReminderButton } from "@/components/reminder-button";
 
 export default async function DashboardPage() {
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const locale = await getLocale();
   const currency = await getTenantCurrency(user.tenantId);

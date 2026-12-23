@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,7 +11,7 @@ import { deleteTemplate } from "@/server/actions/templates";
 import { TEMPLATE_PLACEHOLDERS } from "@/lib/template";
 
 export default async function TemplatesPage() {
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
 
   const templates = await prisma.template.findMany({

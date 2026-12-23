@@ -1,7 +1,7 @@
 import { ArrowLeft, Check, Reply, Send } from "lucide-react";
 import { getTranslations, getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { requireStaff, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
 import { dateTime } from "@/lib/format";
@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 // Unterhaltung (#43): alle ein- und ausgehenden Mails eines Threads chronologisch.
 export default async function ThreadPage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
-  const user = await requireUser();
+  const user = await requireStaff();
   const canWrite = roleAllows(user.role, WRITE_ROLES);
   const t = await getTranslations();
   const df = await getDateLocale(await getLocale());

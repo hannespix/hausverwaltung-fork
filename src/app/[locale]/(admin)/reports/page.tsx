@@ -1,7 +1,7 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { Download, Building2, DoorOpen, KeyRound, DoorClosed, Coins } from "lucide-react";
 import { getTranslations, getLocale } from "next-intl/server";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { money, date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/table";
 
 export default async function ReportsPage() {
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const locale = await getLocale();
   const currency = await getTenantCurrency(user.tenantId);
