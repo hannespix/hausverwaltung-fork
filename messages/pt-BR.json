@@ -350,6 +350,10 @@
     "boardTitle": "Conselho: prestação de contas anual",
     "boardNone": "Nenhum condomínio vinculado. A administração precisa ligar este acesso a uma pessoa que seja proprietária nele."
   },
+  "preview": {
+    "noPreview": "Não há prévia para este formato. Baixe o arquivo.",
+    "newTab": "Abrir em nova aba"
+  },
   "fields": {
     "name": "Nome",
     "street": "Rua",

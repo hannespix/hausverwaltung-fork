@@ -350,6 +350,10 @@
     "boardTitle": "Beirat: Jahresabrechnung",
     "boardNone": "Keine WEG verknüpft. Die Verwaltung muss den Zugang mit einer Person verbinden, die Eigentümer in der Gemeinschaft ist."
   },
+  "preview": {
+    "noPreview": "Für dieses Format gibt es keine Vorschau. Bitte herunterladen.",
+    "newTab": "In neuem Tab öffnen"
+  },
   "fields": {
     "name": "Name",
     "street": "Straße",

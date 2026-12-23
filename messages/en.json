@@ -350,6 +350,10 @@
     "boardTitle": "Advisory board: annual statement",
     "boardNone": "No owners’ association linked. The manager must connect this account to a person who owns a unit in it."
   },
+  "preview": {
+    "noPreview": "No preview for this format. Please download the file.",
+    "newTab": "Open in new tab"
+  },
   "fields": {
     "name": "Name",
     "street": "Street",
