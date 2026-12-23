@@ -17,4 +17,4 @@ export function fullVersion(version: string, build: string): string {
 }
 
 /** Quelltext dieser Fassung. Die AGPL (§ 13) verlangt, ihn allen Nutzern im Netz anzubieten: bei eigener Fassung anpassen. */
-export const SOURCE_URL = "https://github.com/hannespix/hausverwaltung";
+export const SOURCE_URL = "https://github.com/hannespix/hausverwaltung-fork";

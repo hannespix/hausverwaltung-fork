@@ -201,8 +201,8 @@ docker compose -f docker-compose.registry.yml pull
 docker compose -f docker-compose.registry.yml up -d
 ```
 
-In dieser Fassung zeigt `docker-compose.registry.yml` auf `ghcr.io/hannespix/hausverwaltung:latest`. Das Image entsteht,
-sobald im Fork unter „Actions“ die Workflows eingeschaltet sind und etwas auf `main` landet. Ein anderes Image lässt sich mit
+In dieser Fassung zeigt `docker-compose.registry.yml` auf `ghcr.io/hannespix/hausverwaltung-fork:latest`. Das Image baut
+GitHub bei jeder Änderung auf `main` (siehe „Actions“). Ein anderes Image lässt sich mit
 `HAVEWA_IMAGE` in der `.env` wählen, `docker-compose.prod.yml` baut ohne Registry direkt auf dem Gerät.
 Die App-Store-Pakete im nächsten Abschnitt installieren weiterhin das Original.
 

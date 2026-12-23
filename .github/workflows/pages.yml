@@ -1,12 +1,7 @@
 name: GitHub Pages (Marketing + Docs)
 
+# Im Fork nur von Hand: veröffentlicht sonst Seiten und Pakete des Originals
 on:
-  push:
-    branches: [main]
-    paths:
-      - public/marketing/**
-      - web-docs/**
-      - .github/workflows/pages.yml
   workflow_dispatch:
 
 permissions:
