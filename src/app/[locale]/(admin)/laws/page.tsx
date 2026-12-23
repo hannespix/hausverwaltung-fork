@@ -1,6 +1,6 @@
 import { ExternalLink } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
-import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { requireStaff, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { LAW_STAND } from "@/lib/law-changes";
@@ -15,7 +15,7 @@ import { toggleLaw } from "@/server/actions/planning";
 
 // Rechtsänderungen, dem Bestand zugeordnet und je Objekt abhakbar
 export default async function LawsPage() {
-  const user = await requireUser();
+  const user = await requireStaff();
   const canWrite = roleAllows(user.role, WRITE_ROLES);
   const t = await getTranslations();
   const df = await getDateLocale(await getLocale());

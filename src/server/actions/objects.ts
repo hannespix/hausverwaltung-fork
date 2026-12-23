@@ -15,7 +15,7 @@ import {
   meterCreateSchema,
   meterUpdateSchema,
   readingSchema,
-  parseDecimal,
+  parsePointDecimal,
   type ActionState,
 } from "@/lib/schemas";
 import { exchangeMeter } from "@/lib/meter-exchange";
@@ -202,7 +202,7 @@ export async function createReading(_p: ActionState, fd: FormData): Promise<Acti
 // Zählerwechsel (#141): Endstand alt, Anfangsstand neu, gleiche Regeln wie die API (exchange_meter)
 export async function exchangeMeterAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireWriter();
-  const n = (k: string) => parseDecimal(String(fd.get(k) ?? ""));
+  const n = (k: string) => parsePointDecimal(String(fd.get(k) ?? ""));
   const r = await exchangeMeter(user.tenantId, String(fd.get("meterId") ?? ""), {
     date: new Date(String(fd.get("date") ?? "")), finalValue: n("finalValue"), serialNo: String(fd.get("serialNo") ?? ""), initialValue: n("initialValue"),
   });

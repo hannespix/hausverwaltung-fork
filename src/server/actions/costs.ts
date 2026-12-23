@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
-import { costEntrySchema, parseDecimal, type ActionState } from "@/lib/schemas";
+import { costEntrySchema, parsePointDecimal, type ActionState } from "@/lib/schemas";
 import { subcommunityValid } from "@/server/weg";
 import { costShares } from "@/lib/cost-shares";
 import { servicePeriodError } from "@/lib/billing-period";
@@ -42,7 +42,7 @@ async function parseCost(fd: FormData, tenantId: string) {
   // Festanteil/Direktbetrag je Einheit (#120): Felder share:<unitId>, nur Einheiten des Objekts.
   const raw = [...fd.entries()]
     .filter(([k, v]) => k.startsWith("share:") && String(v).trim())
-    .map(([k, v]) => ({ unitId: k.slice(6), value: parseDecimal(String(v)) }));
+    .map(([k, v]) => ({ unitId: k.slice(6), value: parsePointDecimal(String(v)) }));
   const s = await costShares(tenantId, r.data.propertyId, r.data.method, raw);
   if ("error" in s) return { error: s.error };
   return { data: { ...r.data, unitTypes: unitTypesOf(fd), accountId }, shares: s.shares };

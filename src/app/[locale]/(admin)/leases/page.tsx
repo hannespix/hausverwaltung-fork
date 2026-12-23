@@ -1,7 +1,7 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Download, Plus, Wallet } from "lucide-react";
 import { Link } from "@/i18n/navigation";
@@ -20,7 +20,7 @@ import { DeleteButton } from "@/components/delete-button";
 import { deleteLease } from "@/server/actions/leases";
 
 export default async function LeasesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const locale = await getLocale();
   const currency = await getTenantCurrency(user.tenantId);

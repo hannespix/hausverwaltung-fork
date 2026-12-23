@@ -3,7 +3,7 @@ import { getTenantCurrency } from "@/lib/tenant-currency";
 import { Download, FileText } from "lucide-react";
 import { DOCUMENT_CATEGORIES } from "@/lib/schemas";
 import { getTranslations, getLocale } from "next-intl/server";
-import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { requireStaff, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { CostDialog } from "@/components/cost-dialog";
 import { prisma } from "@/lib/prisma";
 import { date, money } from "@/lib/format";
@@ -37,7 +37,7 @@ export default async function DocumentsPage({
   searchParams: Promise<{ q?: string; cat?: string; prop?: string; unit?: string; person?: string; link?: string }>;
 }) {
   const sp = await searchParams;
-  const user = await requireUser();
+  const user = await requireStaff();
   const canWrite = roleAllows(user.role, WRITE_ROLES);
   const ocrAvailable = canWrite && !!(await ocrEngine(await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { ocrUrl: true } })));
   const t = await getTranslations();

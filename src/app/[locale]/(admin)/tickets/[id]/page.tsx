@@ -1,7 +1,7 @@
 import { Mail, Sparkles } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { requireStaff, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { date, dateTime, money, wallTime } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
@@ -31,7 +31,7 @@ const nameOf = (p: { firstName: string; lastName: string }) => `${p.firstName} $
 // Vorgang im Ganzen: nächste Schritte, Handwerker, Angebotsvergleich, Termin, Verlauf
 export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const user = await requireUser();
+  const user = await requireStaff();
   const canWrite = roleAllows(user.role, WRITE_ROLES);
   const tenantId = user.tenantId;
   const t = await getTranslations();

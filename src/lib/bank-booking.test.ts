@@ -238,6 +238,48 @@ describe("allocatePartial: Teil- und Überzahlungen (Issue 02)", () => {
   });
 });
 
+describe("Zuordnung nur bei eindeutigem Zahler", () => {
+  const p = (firstName: string, lastName: string, iban: string | null = null): Payer => ({ firstName, lastName, iban, accountHolder: null });
+  const c = (id: string, payer: Payer, open = 650, x: Partial<OpenCharge> = {}): OpenCharge => ({ id, open, payers: [payer], group: `${id}:2026-11`, type: "MIETE", ...x });
+  const e = (counterparty: string, x: object = {}) => ({ amount: 650, direction: "EINGANG", counterparty, ...x });
+  const rules = { nkFirst: false, arrearsFirst: true, overpayToNk: true };
+
+  it("ganze Wörter: „Vogtmann“ ist nicht „Vogt“, Doppelname und Satzzeichen passen", () => {
+    expect(takeCharge([c("vogt", p("Ute", "Vogt")), c("vogtmann", p("Ute", "Vogtmann"))], e("Ute Vogtmann"))).toBe("vogtmann");
+    expect(takeCharge([c("vogt", p("Ute", "Vogt"))], e("Ute Vogtmann"))).toBeNull();
+    expect(payerMatches(p("Eva", "Müller-Lüdenscheidt"), "MUELLER-LUEDENSCHEIDT,EVA")).toBe(true);
+    expect(payerMatches(p("Eva", "Müller"), "Eva Mu\u0308ller")).toBe(true);
+    expect(payerMatches(p("Zoé", "Doré"), "ZOE DORE")).toBe(true);
+  });
+  it("zwei „Müller“ mit gleicher Miete: bleibt zur Prüfung stehen, nichts verbraucht", () => {
+    const o = [c("a", p("Hans", "Müller")), c("b", p("Eva", "Müller"))];
+    for (const fn of [takeCharge, takeCharges]) expect(fn(o, e("Familie Müller"))).toBeNull();
+    expect(matchBooking(o, { ...e("Müller"), date: "2026-11-03" }, rules)).toEqual({ hits: null });
+    expect(o.map((x) => x.open)).toEqual([650, 650]);
+  });
+  it("der Vorname entscheidet, auch wenn der Betrag nur beim anderen passt", () => {
+    expect(takeCharge([c("a", p("Hans", "Müller")), c("b", p("Bernd", "Müller"))], e("Bernd Müller"))).toBe("b");
+    expect(takeCharge([c("a", p("Hans", "Müller")), c("b", p("Bernd", "Müller"), 700)], e("Bernd Müller"))).toBeNull();
+  });
+  it("Kennung vor IBAN vor Name", () => {
+    const iban = "DE02120300000000202051";
+    const o = () => [c("name", p("Hans", "Müller")), c("iban", p("Eva", "Beck", iban)), c("ref", p("Tom", "Abel"), 650, { paymentReference: "1203" })];
+    expect(takeCharges(o(), e("Hans Müller", { counterpartyIban: iban, reference: "VS 1203" }))).toEqual([{ id: "ref", amount: 650 }]);
+    expect(takeCharges(o(), e("Hans Müller", { counterpartyIban: iban }))).toEqual([{ id: "iban", amount: 650 }]);
+    expect(takeCharges(o(), e("Hans Müller"))).toEqual([{ id: "name", amount: 650 }]);
+  });
+  it("eine Person mit zwei Verträgen: gleiche Miete unklar, verschiedene Miete eindeutig; mehrere Monate eines Vertrags kein Problem", () => {
+    const h = p("Hans", "Müller");
+    expect(takeCharges([c("a", h), c("b", h)], e("Hans Müller"))).toBeNull();
+    expect(takeCharges([c("a", h, 400), c("b", h)], e("Hans Müller"))).toEqual([{ id: "b", amount: 650 }]);
+    expect(takeCharges([c("nov", h, 650, { group: "L:2026-11" }), c("dez", h, 650, { group: "L:2026-12" })], e("Hans Müller"))).toEqual([{ id: "nov", amount: 650 }]);
+  });
+  it("Einzelposten des einen und Summe des anderen Vertrags: unklar", () => {
+    const o = [c("a", p("Hans", "Müller")), c("b1", p("Eva", "Müller"), 500, { group: "B:2026-11" }), c("b2", p("Eva", "Müller"), 150, { group: "B:2026-11" })];
+    expect(takeCharges(o, e("Müller"))).toBeNull();
+  });
+});
+
 describe("matchBooking", () => {
   const o = (): OpenCharge[] => [{ id: "a", open: 800, payers: [mueller], paymentReference: "1203", group: "L1:2026-11", type: "MIETE" }];
   it("genauer Betrag ohne Hinweis, Teilzahlung mit Hinweis, ausgeschaltet keine", () => {

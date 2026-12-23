@@ -11,6 +11,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CrudDialog } from "@/components/crud-dialog";
 import { SelectField, TextField, TextAreaField } from "@/components/form-fields";
 import { PhotoField } from "@/components/photo-field";
+import { boardProperties } from "@/lib/board";
+import { Link } from "@/i18n/navigation";
 import { reportIssue } from "@/server/actions/portal";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 import { PortalEconomics } from "@/components/portal-economics";
@@ -85,6 +87,8 @@ export default async function PortalPage() {
   });
 
   const now = new Date();
+  const lastYear = now.getFullYear() - 1;
+  const board = user.role === "BEIRAT" ? await boardProperties(user) : [];
   const openItems = renters.flatMap((r) =>
     r.lease.charges
       .map((c) => {
@@ -306,6 +310,27 @@ export default async function PortalPage() {
                     {t(`resolutionResult.${r.result}`)}
                   </Badge>
                 </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Beirat: Jahresabrechnung der eigenen Gemeinschaft prüfen */}
+      {user.role === "BEIRAT" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("security.boardTitle")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {board.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("security.boardNone")}</p>
+            ) : (
+              board.map((p) => (
+                <Link key={p.id} href={`/print/weg?propertyId=${p.id}&year=${lastYear}`} className="flex justify-between rounded-md border px-3 py-2 text-sm hover:bg-muted">
+                  <span>{p.name}</span>
+                  <span className="text-muted-foreground">{lastYear}</span>
+                </Link>
               ))
             )}
           </CardContent>

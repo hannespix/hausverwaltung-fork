@@ -1,59 +1,75 @@
-// SEPA-Lastschrift-Export (pain.008.001.02) für den Hausgeld-/Miet-Einzug.
-// ponytail: erzeugt gültig strukturiertes XML aus den übergebenen Positionen.
-// Creditor-ID/Sequenztyp sind Platzhalter — für den Produktiv-Einzug pro
-// Mandant konfigurierbar machen.
+// SEPA-Lastschrift-Export (pain.008.001.08, Basislastschrift CORE) für den Miet-Einzug.
+// Die deutschen Banken nehmen seit November 2026 nur noch die Fassung .08 an.
+// Sequenz immer RCUR: FRST ist seit November 2016 auch für den ersten Einzug nicht mehr nötig.
 
 export interface SepaEntry {
   mandateRef: string;
+  /** Datum der Unterschrift, YYYY-MM-DD */
+  signedDate: string;
   iban: string;
   debtorName: string;
   amount: number;
+  /** eindeutig je Einzug, kommt bei Rücklastschriften zurück */
+  endToEndId: string;
   reference: string;
 }
 
-function esc(s: string): string {
-  return s.replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[c]!);
+/** Zeichenvorrat der Banken: Umlaute umschreiben, Übriges durch Leerzeichen ersetzen; auf die Höchstlänge gekürzt. */
+export function sepaText(s: string, max: number): string {
+  return s
+    .replace(/[äöüÄÖÜß]/g, (c) => ({ ä: "ae", ö: "oe", ü: "ue", Ä: "Ae", Ö: "Oe", Ü: "Ue", ß: "ss" })[c]!)
+    .normalize("NFD").replace(/\p{M}/gu, "").replace(/[·–—]/g, "-")
+    .replace(/[^A-Za-z0-9/\-?:().,'+ ]/g, " ").replace(/\s+/g, " ").trim().slice(0, max).trim();
 }
 
 export function toPain008(
   entries: SepaEntry[],
-  opts: { creditorName: string; creditorIban: string; creditorId: string; msgId: string; createdAt: string },
+  opts: {
+    creditorName: string; creditorIban: string; creditorId: string; msgId: string; createdAt: string;
+    /** Einzugstag, YYYY-MM-DD */
+    collectionDate: string;
+  },
 ): string {
-  const sum = entries.reduce((a, e) => a + e.amount, 0).toFixed(2);
+  const text = (s: string, max: number) => sepaText(s, max).replace(/'/g, "&apos;");
+  // in Cent summieren, damit die Kontrollsumme stimmt
+  const sum = (entries.reduce((a, e) => a + Math.round(e.amount * 100), 0) / 100).toFixed(2);
+  const agent = "<FinInstnId><Othr><Id>NOTPROVIDED</Id></Othr></FinInstnId>"; // BIC ist bei IBAN-Only entbehrlich
   const txs = entries
     .map(
       (e) => `      <DrctDbtTxInf>
-        <PmtId><EndToEndId>${esc(e.reference).slice(0, 35) || "NOTPROVIDED"}</EndToEndId></PmtId>
+        <PmtId><EndToEndId>${text(e.endToEndId, 35) || "NOTPROVIDED"}</EndToEndId></PmtId>
         <InstdAmt Ccy="EUR">${e.amount.toFixed(2)}</InstdAmt>
-        <DrctDbtTx><MndtRltdInf><MndtId>${esc(e.mandateRef)}</MndtId></MndtRltdInf></DrctDbtTx>
-        <DbtrAgt><FinInstnId><Othr><Id>NOTPROVIDED</Id></Othr></FinInstnId></DbtrAgt>
-        <Dbtr><Nm>${esc(e.debtorName)}</Nm></Dbtr>
-        <DbtrAcct><Id><IBAN>${esc(e.iban)}</IBAN></Id></DbtrAcct>
-        <RmtInf><Ustrd>${esc(e.reference)}</Ustrd></RmtInf>
+        <DrctDbtTx><MndtRltdInf><MndtId>${text(e.mandateRef, 35)}</MndtId><DtOfSgntr>${e.signedDate}</DtOfSgntr></MndtRltdInf></DrctDbtTx>
+        <DbtrAgt>${agent}</DbtrAgt>
+        <Dbtr><Nm>${text(e.debtorName, 70)}</Nm></Dbtr>
+        <DbtrAcct><Id><IBAN>${e.iban}</IBAN></Id></DbtrAcct>
+        <RmtInf><Ustrd>${text(e.reference, 140)}</Ustrd></RmtInf>
       </DrctDbtTxInf>`,
     )
     .join("\n");
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.008.001.02">
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.008.001.08">
   <CstmrDrctDbtInitn>
     <GrpHdr>
-      <MsgId>${esc(opts.msgId)}</MsgId>
+      <MsgId>${text(opts.msgId, 35)}</MsgId>
       <CreDtTm>${opts.createdAt}</CreDtTm>
       <NbOfTxs>${entries.length}</NbOfTxs>
       <CtrlSum>${sum}</CtrlSum>
-      <InitgPty><Nm>${esc(opts.creditorName)}</Nm></InitgPty>
+      <InitgPty><Nm>${text(opts.creditorName, 70)}</Nm></InitgPty>
     </GrpHdr>
     <PmtInf>
-      <PmtInfId>${esc(opts.msgId)}</PmtInfId>
+      <PmtInfId>${text(opts.msgId, 35)}</PmtInfId>
       <PmtMtd>DD</PmtMtd>
       <NbOfTxs>${entries.length}</NbOfTxs>
       <CtrlSum>${sum}</CtrlSum>
       <PmtTpInf><SvcLvl><Cd>SEPA</Cd></SvcLvl><LclInstrm><Cd>CORE</Cd></LclInstrm><SeqTp>RCUR</SeqTp></PmtTpInf>
-      <Cdtr><Nm>${esc(opts.creditorName)}</Nm></Cdtr>
-      <CdtrAcct><Id><IBAN>${esc(opts.creditorIban)}</IBAN></Id></CdtrAcct>
-      <CdtrAgt><FinInstnId><Othr><Id>NOTPROVIDED</Id></Othr></FinInstnId></CdtrAgt>
-      <CdtrSchmeId><Id><PrvtId><Othr><Id>${esc(opts.creditorId)}</Id><SchmeNm><Prtry>SEPA</Prtry></SchmeNm></Othr></PrvtId></Id></CdtrSchmeId>
+      <ReqdColltnDt>${opts.collectionDate}</ReqdColltnDt>
+      <Cdtr><Nm>${text(opts.creditorName, 70)}</Nm></Cdtr>
+      <CdtrAcct><Id><IBAN>${opts.creditorIban}</IBAN></Id></CdtrAcct>
+      <CdtrAgt>${agent}</CdtrAgt>
+      <ChrgBr>SLEV</ChrgBr>
+      <CdtrSchmeId><Id><PrvtId><Othr><Id>${opts.creditorId}</Id><SchmeNm><Prtry>SEPA</Prtry></SchmeNm></Othr></PrvtId></Id></CdtrSchmeId>
 ${txs}
     </PmtInf>
   </CstmrDrctDbtInitn>

@@ -1,9 +1,10 @@
 "use server";
 
+import { readSecret } from "@/lib/stored-secrets";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 
 import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { isAiConfigured, askAssistant } from "@/lib/ai";
 import { computeStatement } from "@/server/statements";
 import { money } from "@/lib/format";
@@ -57,7 +58,7 @@ async function buildContext(tenantId: string) {
 }
 
 export async function askAssistantAction(_prev: AssistantState, fd: FormData): Promise<AssistantState> {
-  const user = await requireUser();
+  const user = await requireStaff();
   const question = String(fd.get("question") ?? "").trim();
   if (!question) return { error: "Bitte eine Frage eingeben." };
 
@@ -67,7 +68,7 @@ export async function askAssistantAction(_prev: AssistantState, fd: FormData): P
     select: { aiProvider: true, aiBaseUrl: true, aiApiKey: true, aiModel: true, currency: true },
   });
   const ctx = { ...portfolio, waehrung: tenant?.currency ?? "EUR" };
-  const aiCfg = { provider: tenant?.aiProvider, baseUrl: tenant?.aiBaseUrl, apiKey: tenant?.aiApiKey, model: tenant?.aiModel };
+  const aiCfg = { provider: tenant?.aiProvider, baseUrl: tenant?.aiBaseUrl, apiKey: readSecret(tenant?.aiApiKey), model: tenant?.aiModel };
   const configured = isAiConfigured(aiCfg);
 
   if (!configured) {
@@ -91,14 +92,14 @@ export async function askAssistantAction(_prev: AssistantState, fd: FormData): P
 
 /** Erklärt die Betriebskostenabrechnung eines Objekts/Jahres in Klartext. */
 export async function explainStatement(_p: AssistantState, fd: FormData): Promise<AssistantState> {
-  const user = await requireUser();
+  const user = await requireStaff();
   const propertyId = String(fd.get("propertyId") ?? "");
   const year = Number(fd.get("year")) || new Date().getFullYear();
   if (!propertyId) return { error: "Kein Objekt" };
 
   const st = await computeStatement(user.tenantId, propertyId, year);
   const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { aiProvider: true, aiBaseUrl: true, aiApiKey: true, aiModel: true, currency: true } });
-  const aiCfg = { provider: tenant?.aiProvider, baseUrl: tenant?.aiBaseUrl, apiKey: tenant?.aiApiKey, model: tenant?.aiModel };
+  const aiCfg = { provider: tenant?.aiProvider, baseUrl: tenant?.aiBaseUrl, apiKey: readSecret(tenant?.aiApiKey), model: tenant?.aiModel };
 
   const ctx = {
     objekt: st.property?.name,

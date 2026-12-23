@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { readableForeground } from "@/lib/color";
 import { NotificationBell } from "@/components/notification-bell";
@@ -22,9 +21,8 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const user = await requireUser();
-  // Portal-Rollen haben keinen Zugriff auf die Verwalter-App.
-  if (["MIETER", "EIGENTUEMER", "HANDWERKER"].includes(user.role)) redirect("/portal");
+  // Portal-Rollen haben keinen Zugriff auf die Verwalter-App. Jede Seite prüft das selbst noch einmal.
+  const user = await requireStaff();
 
   const locale = await getLocale();
   const t = await getTranslations();

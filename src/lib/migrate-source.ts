@@ -8,7 +8,8 @@ import { readXlsx } from "@/lib/xlsx-read";
 // CSV/TXT = eine Tabelle, Excel = eine je Blatt, Access-Datenbank (z. B. Domus 1000: HV-DAT.mdb) = eine je Tabelle.
 // Firebird (Win-CASA) liest die Oberfläche selbst im Browser (migrate-firebird.worker.ts); hier der Weg für Skripte.
 
-export type SourceTable = { name: string; rows: string[][] };
+/** csv: Zahlen stehen als Text da, „1.250“ kann ein Tausenderpunkt sein */
+export type SourceTable = { name: string; rows: string[][]; csv?: boolean };
 
 export const MAX_IMPORT_ROWS = 20_000;
 
@@ -87,5 +88,5 @@ export function readSource(bytes: ArrayBuffer, filename: string, password?: stri
   // altes Excel-Format (.xls, OLE2) ist binär: nicht geraten lesen
   if (buf.readUInt32BE(0) === 0xd0cf11e0) throw new Error("Das alte Excel-Format (.xls) wird nicht gelesen. Bitte in Excel als .xlsx oder CSV speichern.");
   const rows = parseCsv(decodeCsv(bytes));
-  return splitZensus(rows) ?? [{ name: filename, rows }];
+  return splitZensus(rows) ?? [{ name: filename, rows, csv: true }];
 }

@@ -2,7 +2,7 @@ import { getTranslations, getLocale } from "next-intl/server";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { money } from "@/lib/format";
 import { rentColdAt } from "@/lib/rent-components";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +21,7 @@ import { DeleteButton } from "@/components/delete-button";
 import { deleteUnit } from "@/server/actions/objects";
 
 export default async function UnitsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const locale = await getLocale();
   const currency = await getTenantCurrency(user.tenantId);

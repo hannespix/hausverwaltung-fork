@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import type { CostType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
-import { parseDecimal, type ActionState } from "@/lib/schemas";
+import { parsePointDecimal, type ActionState } from "@/lib/schemas";
 import {
   PARTNER_ENTRY_TYPES,
   activeAt,
@@ -23,7 +23,7 @@ const day = (v: FormDataEntryValue | null) => {
   return isNaN(+d) ? null : d;
 };
 const amountOf = (v: FormDataEntryValue | null) => {
-  const n = parseDecimal(str(v));
+  const n = parsePointDecimal(str(v));
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
 };
 function done(): ActionState {
@@ -40,7 +40,7 @@ export async function savePartner(
   const id = str(fd.get("id"));
   const propertyId = str(fd.get("propertyId"));
   const personId = str(fd.get("personId"));
-  const share = parseDecimal(str(fd.get("share")));
+  const share = parsePointDecimal(str(fd.get("share")));
   const validFrom = str(fd.get("validFrom")) ? day(fd.get("validFrom")) : null;
   const validTo = str(fd.get("validTo")) ? day(fd.get("validTo")) : null;
   if (!(share > 0 && share <= 100))

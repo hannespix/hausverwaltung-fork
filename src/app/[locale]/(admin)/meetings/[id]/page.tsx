@@ -1,7 +1,7 @@
 import { ArrowLeft, X } from "lucide-react";
 import { getTranslations, getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
 import { date, decimal } from "@/lib/format";
@@ -15,7 +15,7 @@ import { deleteMeeting, deleteAgenda, deleteResolution } from "@/server/actions/
 
 export default async function MeetingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const locale = await getLocale();
   const df = await getDateLocale(locale);

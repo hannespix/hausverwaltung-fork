@@ -28,6 +28,9 @@ export async function GET() {
       headers: {
         "Content-Type": MIME[ext] ?? "application/octet-stream",
         "Cache-Control": "private, max-age=60",
+        // Logo kann ein SVG sein: direkt geöffnet darf darin kein Skript laufen
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox",
       },
     });
   } catch {

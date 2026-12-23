@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { isGermanThousands } from "@/lib/thousands";
 
 export interface Txn {
   direction: "EINGANG" | "AUSGANG";
@@ -24,11 +25,11 @@ export function summarizeTransactions(txns: Txn[]): {
 
 export type TxnFilter = { acc?: string; from?: string; to?: string; min?: string; max?: string; dir?: string; q?: string };
 
-/** "1.234,56" / "12,5" / "12.5" / "1'234.50" → Zahl; leer oder ungültig → undefined. */
+/** "1.234,56" / "12,5" / "12.5" / "1.250" (= 1250) / "1'234.50" → Zahl; leer oder ungültig → undefined. */
 export function parseAmount(v: string | undefined): number | undefined {
   const s = (v ?? "").trim().replace(/\s|'|’|€|Kč|CZK|CHF|EUR/gi, "");
   if (!s) return undefined;
-  const n = Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s);
+  const n = Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : isGermanThousands(s) ? s.replace(/\./g, "") : s);
   return Number.isFinite(n) ? n : undefined;
 }
 

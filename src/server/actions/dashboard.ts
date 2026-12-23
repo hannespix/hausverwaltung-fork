@@ -3,13 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { normalizeTiles } from "@/lib/dashboard-tiles";
 import type { ActionState } from "@/lib/schemas";
 
 /** Kachelauswahl des angemeldeten Benutzers speichern; reset = Standard. */
 export async function saveDashboardTiles(_p: ActionState, fd: FormData): Promise<ActionState> {
-  const user = await requireUser();
+  const user = await requireStaff();
   let tiles: unknown = null;
   if (fd.get("intent") !== "reset") {
     try {

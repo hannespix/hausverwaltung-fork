@@ -23,6 +23,7 @@ describe("Transaktionsfilter (#62)", () => {
   it("Beträge deutsch und englisch", () => {
     expect(parseAmount("1.234,56")).toBe(1234.56);
     expect(parseAmount("12.5")).toBe(12.5);
+    expect(parseAmount("1.250")).toBe(1250);
     expect(parseAmount("850 €")).toBe(850);
     expect(parseAmount("")).toBeUndefined();
     expect(parseAmount("abc")).toBeUndefined();

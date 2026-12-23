@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { needsSetup } from "@/lib/setup";
+import { emailTaken } from "@/server/account-security";
 import { ensureDefaultAccounts } from "@/lib/accounts";
 import { setupSchema, type ActionState } from "@/lib/schemas";
 import { isSourceSystem } from "@/lib/migrate-fields";
@@ -16,8 +17,7 @@ export async function setupSystem(_p: ActionState, fd: FormData): Promise<Action
   if (!r.success) return { error: r.error.issues[0]?.message ?? "Ungültige Eingabe" };
   const { tenantName, name, email, password, locale, brandColor, propertyName, propertyStreet, propertyZip, propertyCity, importSystem } = r.data;
 
-  const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  if (existing) return { error: "E-Mail bereits vergeben." };
+  if (await emailTaken(email)) return { error: "E-Mail bereits vergeben." };
 
   const tenant = await prisma.tenant.create({
     data: {

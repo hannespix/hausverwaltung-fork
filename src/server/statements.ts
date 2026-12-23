@@ -3,7 +3,7 @@ import type { MeterType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { buildStatement, leaseYearShare, monthsActiveInYear, personSlices, type UnitInput, type CostInput, type StatementItem } from "@/lib/allocation/statement";
 import type { Co2Split } from "@/lib/allocation/co2";
-import { leaseReadingShares, meterConsumption } from "@/lib/allocation/meter-split";
+import { clampReadings, leaseReadingShares, meterConsumption, periodReadings, readingWindow } from "@/lib/allocation/meter-split";
 import type { AllocationMethod } from "@/lib/allocation";
 import { FLAT_RATE_TYPE, paidPrepaymentForLeaseYear, prepaymentForLeaseYear, warmReductionFraction, warmReductionShare } from "@/lib/rent-components";
 import { billingPeriod, serviceShare, type BillingPeriod } from "@/lib/billing-period";
@@ -122,7 +122,7 @@ export async function computeStatement(
         },
         meters: {
           where: { type: { in: [...HEAT_METERS, ...WATER_METERS] } },
-          include: { readings: { where: { date: { gte: yStart, lte: yEnd } }, orderBy: { value: "asc" } } },
+          include: { readings: { where: { date: readingWindow(yStart, yEnd) }, orderBy: { value: "asc" } } },
         },
       },
     }),
@@ -142,8 +142,9 @@ export async function computeStatement(
   ]);
 
   const inputs: UnitInput[] = dbUnits.map((u) => {
-    const heat = u.meters.filter((m) => HEAT_METERS.includes(m.type));
-    const water = u.meters.filter((m) => WATER_METERS.includes(m.type));
+    const meters = u.meters.map((m) => ({ type: m.type, readings: periodReadings(m.readings, yStart, yEnd) }));
+    const heat = meters.filter((m) => HEAT_METERS.includes(m.type));
+    const water = meters.filter((m) => WATER_METERS.includes(m.type));
     const consumption = meterConsumption(heat);
     // Zwischenablesung bei Mieterwechsel (#145): Verbrauch je Mietverhältnis statt nach Zeitanteil
     const periods = u.leases.map((l) => ({
@@ -151,7 +152,7 @@ export async function computeStatement(
     }));
     const readingShares: Record<string, Record<string, number>> = {};
     for (const [g, ms] of [["", heat], [WATER_GROUP, water]] as const) {
-      const r = leaseReadingShares(ms, periods);
+      const r = leaseReadingShares(ms.map((m) => ({ ...m, readings: clampReadings(m.readings, yStart, yEnd) })), periods);
       if (r) readingShares[g] = r;
     }
     return {

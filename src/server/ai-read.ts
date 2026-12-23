@@ -1,11 +1,12 @@
 import "server-only";
 import type { z } from "zod";
 import { askJson, isAiConfigured, type AiConfig } from "@/lib/ai";
+import { readSecret } from "@/lib/stored-secrets";
 import { prisma } from "@/lib/prisma";
 
 export async function tenantAi(tenantId: string): Promise<AiConfig> {
   const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { aiProvider: true, aiBaseUrl: true, aiApiKey: true, aiModel: true } });
-  return { provider: t?.aiProvider, baseUrl: t?.aiBaseUrl, apiKey: t?.aiApiKey, model: t?.aiModel };
+  return { provider: t?.aiProvider, baseUrl: t?.aiBaseUrl, apiKey: readSecret(t?.aiApiKey), model: t?.aiModel };
 }
 export const aiReady = async (tenantId: string) => isAiConfigured(await tenantAi(tenantId));
 

@@ -1,7 +1,7 @@
 import { supportsEuroExports } from "@/lib/currency";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { BankConnectButton, SyncAllButton } from "@/components/bank-sync";
 import { Pager } from "@/components/pager";
@@ -31,6 +31,7 @@ import { LazyDialog } from "@/components/lazy-dialog";
 import { loadChargeDialog, loadPaymentDialog, loadPaymentEditDialog } from "@/server/actions/dialogs";
 import { chargeYears, isChargeSort, openItemsPage, totalOpen as sumOpen } from "@/server/open-items";
 import { summarizeTransactions, txnWhere, type TxnFilter } from "@/lib/transactions";
+import { SepaDebitCard } from "@/components/sepa-debit-card";
 import { deleteCharge, deleteAccount, deleteMandate, deletePayment, seedDefaultAccounts } from "@/server/actions/finances";
 import { deleteBankLink } from "@/server/actions/banking";
 import { PartnerAssignDialog, partnerOptions } from "@/components/property-partners";
@@ -71,7 +72,7 @@ export default async function FinancesPage({
   const typeFilter = sp.type ?? "";
   const leaseFilter = sp.lease ?? "";
   const yearFilter = sp.year ?? "";
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const locale = await getLocale();
   const currency = await getTenantCurrency(user.tenantId);
@@ -608,6 +609,7 @@ export default async function FinancesPage({
             )}
           </CardContent>
         </Card>
+        <SepaDebitCard />
         </>
       )}
       {tab === "io" && (
@@ -625,7 +627,7 @@ export default async function FinancesPage({
                   <Download className="size-4" />
                   {t("finances.datevExport")}
                 </Button>
-                <Button size="sm" variant="outline" render={<a href="/api/export/sepa" />}>
+                <Button size="sm" variant="outline" render={<Link href="/finances?tab=mandates" />}>
                   <Download className="size-4" />
                   {t("finances.sepaExport")}
                 </Button>

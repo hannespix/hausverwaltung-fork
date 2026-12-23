@@ -3,7 +3,7 @@ import { ArrowLeft, Gauge, Percent } from "lucide-react";
 import { getTranslations, getLocale } from "next-intl/server";
 import { recurringComponentAmountAt } from "@/lib/rent-components";
 import { notFound } from "next/navigation";
-import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { requireStaff, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { PropertyPartnersCard } from "@/components/property-partners";
 import { prisma } from "@/lib/prisma";
 import { NoteCards, NoteDialog } from "@/components/notes";
@@ -50,7 +50,7 @@ export default async function PropertyDetailPage({
 }) {
   const { id } = await params;
   const { areaYear: areaYearParam } = await searchParams;
-  const user = await requireUser();
+  const user = await requireStaff();
   // Notizen (#89)
   const notes = await prisma.note.findMany({
     where: { tenantId: user.tenantId, propertyId: id },

@@ -1,6 +1,6 @@
 import { Pencil } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
-import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { requireStaff, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { money } from "@/lib/format";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { loadPlans } from "@/server/insights";
@@ -17,7 +17,7 @@ import { saveComponent } from "@/server/actions/planning";
 // Vorausschauende Instandhaltung: Übersicht aller Objekte, mit ?id= die Bauteile eines Objekts
 export default async function MaintenancePlanPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const { id } = await searchParams;
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const locale = await getLocale();
   const canWrite = roleAllows(user.role, WRITE_ROLES);

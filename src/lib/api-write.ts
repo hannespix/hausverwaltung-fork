@@ -492,7 +492,8 @@ export async function apiDelete(p: ApiPrincipal, entity: string, id: string) {
 
   // Teilbetrag zurück an die ursprüngliche Zahlung wie in der Oberfläche (#131)
   if (def.special === "payment") {
-    if (!(await deletePayment(p.tenantId, id))) throw new ApiWriteError("Nicht gefunden", 404);
+    const r = await deletePayment(p.tenantId, id);
+    if ("error" in r) throw new ApiWriteError(r.notFound ? "Nicht gefunden" : r.error, r.notFound ? 404 : 409);
     return { id, deleted: 1 };
   }
 

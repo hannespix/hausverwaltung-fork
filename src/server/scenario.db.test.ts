@@ -226,4 +226,23 @@ describe.skipIf(!on)("Szenario: abweichender Zeitraum, Mieterwechsel im Monat, g
     expect([c.allocated, c.prepayment, c.balance]).toEqual([336, 350, 14]);
     expect([dd.allocated, dd.prepayment, dd.balance]).toEqual([394, 0, -394]);
   });
+
+  it("Heizkosten: Ablesung vom 31.12. des Vorjahres ist der Anfangsstand, wie eine vom 1. Januar", async () => {
+    const property = await prisma.property.create({ data: { tenantId, name: "Heizhaus", street: "Testweg 2", zip: "12345", city: "Teststadt" } });
+    const building = await prisma.building.create({ data: { tenantId, propertyId: property.id, name: "Haus" } });
+    for (const [label, area, end] of [["H1", 40, 200], ["H2", 60, 1000], ["Rest", 900, null]] as const) {
+      const unit = await prisma.unit.create({ data: { tenantId, buildingId: building.id, label, area } });
+      await prisma.lease.create({ data: { tenantId, unitId: unit.id, startDate: d("2020-01-01"), rentCold: 500 } });
+      if (end == null) continue;
+      const meter = await prisma.meter.create({ data: { tenantId, unitId: unit.id, type: "WAERME", serialNo: label } });
+      await prisma.meterReading.createMany({ data: [{ tenantId, meterId: meter.id, date: d("2024-12-31"), value: 100 }, { tenantId, meterId: meter.id, date: d("2025-12-31"), value: end }] });
+    }
+    await prisma.costEntry.create({ data: { tenantId, propertyId: property.id, year: 2025, type: "HEIZUNG", amount: 1000, method: "CONSUMPTION" } });
+    const amounts = async () => Object.fromEntries((await computeStatement(tenantId, property.id, 2025))!.units.map((u) => [u.label, u.allocated]));
+    // 700 € nach Verbrauch 100 : 900, 300 € nach Fläche 40 : 60 : 900
+    const expected = { H1: 82, H2: 648, Rest: 270 };
+    expect(await amounts()).toEqual(expected);
+    await prisma.meterReading.updateMany({ where: { tenantId, date: d("2024-12-31") }, data: { date: d("2025-01-01") } });
+    expect(await amounts()).toEqual(expected);
+  });
 });

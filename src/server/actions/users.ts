@@ -4,6 +4,9 @@ import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRole, assignableRoles, canDeleteUser } from "@/lib/rbac";
+import { endOtherSessions } from "@/auth";
+import { newPassword } from "@/lib/password";
+import { emailTaken } from "@/server/account-security";
 import { audit } from "@/lib/audit";
 import { userCreateSchema, userEditSchema, type ActionState } from "@/lib/schemas";
 
@@ -21,8 +24,7 @@ export async function createUser(_p: ActionState, fd: FormData): Promise<ActionS
   }
 
   // E-Mail global eindeutig.
-  const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  if (existing) return { error: "E-Mail-Adresse bereits vergeben." };
+  if (await emailTaken(email)) return { error: "E-Mail-Adresse bereits vergeben." };
 
   // Verknüpfte Person muss zum Mandanten gehören.
   if (personId) {
@@ -70,8 +72,7 @@ export async function updateUser(_p: ActionState, fd: FormData): Promise<ActionS
   }
 
   // E-Mail global eindeutig (außer beim Nutzer selbst).
-  const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  if (existing && existing.id !== target.id) return { error: "E-Mail-Adresse bereits vergeben." };
+  if (await emailTaken(email, target.id)) return { error: "E-Mail-Adresse bereits vergeben." };
 
   if (personId) {
     const person = await prisma.person.findFirst({
@@ -83,7 +84,8 @@ export async function updateUser(_p: ActionState, fd: FormData): Promise<ActionS
 
   await prisma.user.update({
     where: { id: target.id },
-    data: { name, email, role, personId: personId ?? null },
+    // Rollenwechsel beendet die Sitzungen des Benutzers
+    data: { name, email, role, personId: personId ?? null, ...(role !== target.role ? { sessionsRevokedAt: new Date() } : {}) },
   });
   await audit(actor, "UPDATE", "User", target.id, `${name} (${role})`);
   revalidatePath("/", "layout");
@@ -94,7 +96,8 @@ export async function resetPassword(_p: ActionState, fd: FormData): Promise<Acti
   const actor = await requireRole([...MANAGE_ROLES]);
   const id = String(fd.get("id") ?? "");
   const password = String(fd.get("password") ?? "");
-  if (password.length < 6) return { error: "Passwort zu kurz (min. 6 Zeichen)." };
+  const pw = newPassword.safeParse(password);
+  if (!pw.success) return { error: pw.error.issues[0].message };
 
   const target = await prisma.user.findFirst({
     where: { id, tenantId: actor.tenantId },
@@ -105,8 +108,28 @@ export async function resetPassword(_p: ActionState, fd: FormData): Promise<Acti
   if (target.id !== actor.id && !assignableRoles(actor.role).includes(target.role)) {
     return { error: "Keine Berechtigung." };
   }
-  await prisma.user.update({ where: { id: target.id }, data: { passwordHash: await bcrypt.hash(password, 10) } });
+  const revoke = await endOtherSessions(target.id === actor.id);
+  await prisma.user.update({ where: { id: target.id }, data: { passwordHash: await bcrypt.hash(password, 10), ...revoke } });
   await audit(actor, "UPDATE", "User", target.id, `Passwort zurückgesetzt: ${target.name}`);
+  return { ok: true };
+}
+
+/** Zweiten Faktor eines Benutzers entfernen (Handy und Wiederherstellungscodes verloren). */
+export async function resetTwoFactor(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const actor = await requireRole([...MANAGE_ROLES]);
+  const target = await prisma.user.findFirst({
+    where: { id: String(fd.get("id") ?? ""), tenantId: actor.tenantId },
+    select: { id: true, role: true, name: true },
+  });
+  if (!target) return { error: "Benutzer nicht gefunden." };
+  // Eigenen Faktor nur im Konto mit Passwort und Code abschalten, sonst wäre er mit einer offenen Sitzung wertlos
+  if (target.id === actor.id || !assignableRoles(actor.role).includes(target.role)) return { error: "Keine Berechtigung." };
+  await prisma.user.update({
+    where: { id: target.id },
+    data: { totpSecretEnc: null, totpEnabledAt: null, totpLastStep: null, totpRecovery: [], sessionsRevokedAt: new Date() },
+  });
+  await audit(actor, "UPDATE", "User", target.id, `Zwei-Faktor-Anmeldung zurückgesetzt: ${target.name}`);
+  revalidatePath("/", "layout");
   return { ok: true };
 }
 

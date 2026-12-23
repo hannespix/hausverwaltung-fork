@@ -145,10 +145,16 @@ describe("Zahlung zuordnen und aufteilen (#131)", () => {
 
 describe("Teilbetrag löschen (#131)", () => {
   it("gibt den Betrag an die ursprüngliche Zahlung zurück", async () => {
-    db.payment.findFirst.mockResolvedValue({ id: "p2", amount: 100, splitFromId: "p1" });
+    db.payment.findFirst.mockResolvedValue({ id: "p2", amount: 100, splitFromId: "p1", _count: { splits: 0 } });
     expect(await apiDelete(p, "payment", "p2")).toEqual({ id: "p2", deleted: 1 });
     expect(db.payment.update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { amount: { increment: 100 } } });
     expect(db.payment.delete).toHaveBeenCalledWith({ where: { id: "p2" } });
+  });
+  it("aufgeteilte Buchung bleibt stehen, ihre Teile bezahlen andere Sollstellungen", async () => {
+    db.payment.findFirst.mockResolvedValue({ id: "p1", amount: 500, splitFromId: null, _count: { splits: 1 } });
+    db.payment.delete.mockClear();
+    await expect(apiDelete(p, "payment", "p1")).rejects.toThrow(/aufgeteilt/);
+    expect(db.payment.delete).not.toHaveBeenCalled();
   });
 });
 

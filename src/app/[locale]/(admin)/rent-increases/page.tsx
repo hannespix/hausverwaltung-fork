@@ -1,6 +1,6 @@
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { getTranslations, getLocale } from "next-intl/server";
-import { requireUser } from "@/lib/rbac";
+import { requireStaff } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Link } from "@/i18n/navigation";
 import { money, date } from "@/lib/format";
@@ -25,7 +25,7 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 /** Mieterhöhung nach Mietspiegel (Issue 04): Mietspiegel pflegen, Kandidaten prüfen, Verlangen vorbereiten. */
 export default async function RentIncreasesPage() {
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const locale = await getLocale();
   const currency = await getTenantCurrency(user.tenantId);

@@ -1,10 +1,9 @@
-import { dunningDocument, type DunningInput } from "@/lib/dunning";
+import { DUNNING_MIN_DAYS, dunningDocument, type DunningInput } from "@/lib/dunning";
 import { date, money } from "@/lib/format";
 
 // Mahnlauf je Mieter (reine Logik): welche überfälligen Posten jetzt eine weitere Mahnstufe bekommen und der
 // gemeinsame Brief dafür. Gleiche Regeln wie die einzelne Mahnung: 14 Tage Abstand, höchstens Stufe 3.
 
-export const DUNNING_MIN_DAYS = 14;
 export const DUNNING_MAX_LEVEL = 3;
 const DAY = 86_400_000;
 

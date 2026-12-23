@@ -1,5 +1,5 @@
 import { getLocale, getTranslations } from "next-intl/server";
-import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { requireStaff, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { byName } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { date } from "@/lib/format";
@@ -13,7 +13,7 @@ import { PageHead } from "@/components/page-head";
 const DUE_DAYS = 365;
 
 export default async function InspectionsPage() {
-  const user = await requireUser();
+  const user = await requireStaff();
   const t = await getTranslations();
   const df = await getDateLocale(await getLocale());
   const canWrite = roleAllows(user.role, WRITE_ROLES);

@@ -25,7 +25,8 @@ export function DeleteButton({
   description,
   redirectTo,
 }: {
-  action: (fd: FormData) => Promise<void>;
+  /** { error } = nicht gelöscht, mit Grund für den Nutzer */
+  action: (fd: FormData) => Promise<void | { error?: string }>;
   id: string;
   label?: string; // z. B. „Verbindung trennen“ statt „Löschen“ (#53)
   description?: string;
@@ -41,8 +42,12 @@ export function DeleteButton({
     fd.set("id", id);
     start(async () => {
       try {
-        await action(fd);
+        const r = await action(fd);
         setOpen(false);
+        if (r?.error) {
+          toast.error(r.error);
+          return;
+        }
         toast.success(t("deleted"));
         if (redirectTo) router.push(redirectTo);
         else router.refresh(); // abhängige Übersichten sofort aktualisieren

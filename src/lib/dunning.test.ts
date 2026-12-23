@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DUNNING_FEE, dunningDocument, dunningLetterBody } from "./dunning";
+import { DUNNING_FEE, dunningDocument, dunningLetterBody, nextDunning } from "./dunning";
 
 const base = {
   propertyName: "Haus A",
@@ -66,5 +66,18 @@ describe("Mahnung als Brief, Gebühren (#128)", () => {
     expect(DUNNING_FEE[1]).toBe(0);
     expect(DUNNING_FEE[2]).toBeLessThanOrEqual(3);
     expect(DUNNING_FEE[3]).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("nextDunning: 14 Tage zwischen zwei Stufen", () => {
+  const now = new Date("2026-03-20T12:00:00Z");
+  const n = (level: number, date: string) => ({ level, date: new Date(`${date}T12:00:00Z`) });
+  it("ohne Mahnung Stufe 1, danach erst nach der Frist, höchstens 3", () => {
+    expect(nextDunning([], now)).toEqual({ level: 1 });
+    expect(nextDunning([n(1, "2026-03-20")], now)).toEqual({ days: 0, remaining: 14 });
+    expect(nextDunning([n(1, "2026-03-07")], now)).toEqual({ days: 13, remaining: 1 });
+    expect(nextDunning([n(1, "2026-03-06")], now)).toEqual({ level: 2 });
+    expect(nextDunning([n(2, "2026-03-01"), n(1, "2026-01-01")], now)).toEqual({ level: 3 });
+    expect(nextDunning([n(3, "2026-01-01")], now)).toEqual({ level: 3 });
   });
 });

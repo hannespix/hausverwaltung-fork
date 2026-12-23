@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { parseDecimal, READING_REASONS } from "@/lib/schemas";
+import { parsePointDecimal, READING_REASONS } from "@/lib/schemas";
 
 export type ReadingInput = { meter: string; date: string; value: string | number; reason?: string | null; note?: string | null };
 export type ReadingResult =
@@ -70,7 +70,7 @@ export async function recordReading(tenantId: string, input: ReadingInput, prope
   if (!date) return { ok: false, code: "invalid", field: "date", value: rawDate };
   const rawValue = String(input.value ?? "").trim();
   if (!rawValue) return { ok: false, code: "required", field: "value" };
-  const value = typeof input.value === "number" ? input.value : parseDecimal(rawValue);
+  const value = typeof input.value === "number" ? input.value : parsePointDecimal(rawValue);
   if (!Number.isFinite(value) || value < 0) return { ok: false, code: "invalid", field: "value", value: rawValue };
   const reason = parseReason(input.reason == null ? null : String(input.reason));
   if (reason === undefined) return { ok: false, code: "invalid", field: "reason", value: String(input.reason) };

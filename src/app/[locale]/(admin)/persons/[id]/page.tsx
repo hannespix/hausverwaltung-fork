@@ -2,7 +2,7 @@ import { getTenantCurrency } from "@/lib/tenant-currency";
 import { ArrowLeft, Landmark, Mail, MapPin, Phone } from "lucide-react";
 import { getTranslations, getLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { requireStaff, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { LeaseOpenItemsCard } from "@/components/lease-open-items";
 import { prisma } from "@/lib/prisma";
 import { NoteCards, NoteDialog } from "@/components/notes";
@@ -27,7 +27,7 @@ import { PhoneLink } from "@/components/phone-link";
 
 export default async function PersonDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const user = await requireUser();
+  const user = await requireStaff();
   // Notizen (#89)
   const notes = await prisma.note.findMany({
     where: { tenantId: user.tenantId, personId: id },

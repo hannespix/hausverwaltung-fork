@@ -1,7 +1,7 @@
 import { FileDown } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { requireStaff, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
@@ -15,7 +15,7 @@ import { PageHead } from "@/components/page-head";
 import { deleteInspection } from "@/server/actions/inspections";
 
 export default async function InspectionPage({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requireUser();
+  const user = await requireStaff();
   const canWrite = roleAllows(user.role, WRITE_ROLES);
   const t = await getTranslations();
   const locale = await getLocale();

@@ -9,6 +9,8 @@ import { ensureDefaultAccounts } from "@/lib/accounts";
 import { ACTING_TENANT_COOKIE } from "@/lib/acting-tenant";
 import type { ActionState } from "@/lib/schemas";
 import { tenantProfileFrom } from "@/lib/tenant-profile";
+import { newPassword } from "@/lib/password";
+import { emailTaken } from "@/server/account-security";
 import { audit } from "@/lib/audit";
 import { deleteTenantData } from "@/server/delete-tenant";
 
@@ -21,8 +23,9 @@ export async function createTenant(_p: ActionState, fd: FormData): Promise<Actio
   const password = String(fd.get("adminPassword") ?? "");
   if (!name) return { error: "Mandantenname fehlt" };
   if (!/.+@.+\..+/.test(email)) return { error: "Ungültige E-Mail" };
-  if (password.length < 6) return { error: "Passwort mind. 6 Zeichen" };
-  if (await prisma.user.findUnique({ where: { email }, select: { id: true } }))
+  const pw = newPassword.safeParse(password);
+  if (!pw.success) return { error: pw.error.issues[0].message };
+  if (await emailTaken(email))
     return { error: "E-Mail bereits vergeben" };
 
   const tenant = await prisma.tenant.create({

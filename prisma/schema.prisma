@@ -181,6 +181,11 @@ model Tenant {
   epostSecretEnc        String?
   epostTest             Boolean   @default(true) // testFlag: Briefe werden nicht gedruckt
 
+  // SEPA-Lastschrift: Gläubiger-ID, abweichender Name (leer = Mandantenname), Konto für den Einzug (Account.id)
+  sepaCreditorId   String?
+  sepaCreditorName String?
+  sepaAccountId    String?
+
   // Branding (Theme-Farbe als HEX, Logo im Storage)
   brandColor String?
   logoKey    String?
@@ -240,7 +245,14 @@ model User {
   // alle SSO-Sitzungen, die vor sessionsRevokedAt begonnen haben
   ssoSub            String?
   ssoSid            String?
+  // auch nach Passwort- oder Rollenwechsel gesetzt
   sessionsRevokedAt DateTime?
+  // Zweiter Faktor (TOTP): Geheimnis verschlüsselt; aktiv, sobald totpEnabledAt gesetzt ist.
+  // totpLastStep = zuletzt benutzter Zeitschritt (kein Code gilt zweimal), totpRecovery = Hashes der Wiederherstellungscodes
+  totpSecretEnc     String?
+  totpEnabledAt     DateTime?
+  totpLastStep      Int?
+  totpRecovery      String[]       @default([])
   // Kalender-Abo (ICS): Hash des geheimen Links, null = kein Abo
   calendarTokenHash String?        @unique
   createdAt         DateTime       @default(now())

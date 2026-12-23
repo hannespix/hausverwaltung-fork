@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { LogOut, KeyRound } from "lucide-react";
+import { LogOut, KeyRound, ShieldCheck } from "lucide-react";
 import { logout } from "@/server/actions/account";
 import { useLocale, useTranslations } from "next-intl";
 import { ChangePasswordDialog } from "@/components/change-password-dialog";
+import { TwoFactorDialog } from "@/components/two-factor-dialog";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,6 +39,8 @@ export function UserMenu({
   const locale = useLocale(); // nach dem Abmelden in derselben Sprache bleiben (#48)
   const t = useTranslations();
   const [pwOpen, setPwOpen] = useState(false);
+  const [tfOpen, setTfOpen] = useState(false);
+  const staff = ["ADMIN", "VERWALTER", "BUCHHALTUNG"].includes(role); // zweiter Faktor nur für die Verwaltung
 
   return (
     <>
@@ -62,6 +65,12 @@ export function UserMenu({
           <KeyRound className="size-4" />
           {t("account.changePassword")}
         </DropdownMenuItem>
+        {staff && (
+          <DropdownMenuItem onClick={() => setTfOpen(true)}>
+            <ShieldCheck className="size-4" />
+            {t("security.twoFactor")}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onClick={() => logout(locale)}>
           <LogOut className="size-4" />
           {t("common.logout")}
@@ -69,6 +78,7 @@ export function UserMenu({
       </DropdownMenuContent>
     </DropdownMenu>
     <ChangePasswordDialog open={pwOpen} onOpenChange={setPwOpen} />
+    {staff && <TwoFactorDialog open={tfOpen} onOpenChange={setTfOpen} />}
     </>
   );
 }
