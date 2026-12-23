@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { routing } from "@/i18n/routing";
 import { normalizePostalAddress, postalAddressError } from "@/lib/postal-address";
+import { newPassword, normalizeEmail } from "@/lib/password";
 import { parseSalutation } from "@/lib/greeting";
 
 // notice: Ergebnis des Postausgangs (#79) für die Rückmeldung im Dialog
@@ -483,8 +484,8 @@ export const agendaSchema = z.object({
 export const setupSchema = z.object({
   tenantName: z.string().trim().min(1),
   name: z.string().trim().min(1),
-  email: z.string().trim().email(),
-  password: z.string().min(6),
+  email: z.string().trim().email().transform(normalizeEmail),
+  password: newPassword,
   locale: z.enum(routing.locales),
   brandColor: optionalStr,
   // optionales erstes Objekt
@@ -570,15 +571,15 @@ const roleEnum = z.enum(["ADMIN", "VERWALTER", "BUCHHALTUNG", "BEIRAT", "EIGENTU
 
 export const userCreateSchema = z.object({
   name: z.string().trim().min(1),
-  email: z.string().trim().email(),
-  password: z.string().min(6),
+  email: z.string().trim().email().transform(normalizeEmail),
+  password: newPassword,
   role: roleEnum,
   personId: optionalStr,
 });
 
 export const userEditSchema = z.object({
   name: z.string().trim().min(1),
-  email: z.string().trim().email(),
+  email: z.string().trim().email().transform(normalizeEmail),
   role: roleEnum,
   personId: optionalStr,
 });

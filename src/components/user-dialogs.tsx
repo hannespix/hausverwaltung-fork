@@ -1,8 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { UserPlus, KeyRound, Pencil } from "lucide-react";
-import { createUser, updateUser, resetPassword } from "@/server/actions/users";
+import { UserPlus, KeyRound, Pencil, ShieldOff } from "lucide-react";
+import { createUser, updateUser, resetPassword, resetTwoFactor } from "@/server/actions/users";
 import { Button } from "@/components/ui/button";
 import { CrudDialog } from "@/components/crud-dialog";
 import { TextField, SelectField } from "@/components/form-fields";
@@ -22,6 +22,26 @@ export function ResetPasswordDialog({ id }: { id: string }) {
     >
       <input type="hidden" name="id" value={id} />
       <TextField name="password" label={t("fields.password")} type="password" />
+    </CrudDialog>
+  );
+}
+
+/** Zweiten Faktor eines anderen Benutzers entfernen, wenn Handy und Wiederherstellungscodes verloren sind. */
+export function ResetTwoFactorDialog({ id, name }: { id: string; name: string }) {
+  const t = useTranslations("security");
+  return (
+    <CrudDialog
+      trigger={
+        <Button variant="ghost" size="icon" aria-label={t("reset")} title={t("reset")}>
+          <ShieldOff className="size-4" />
+        </Button>
+      }
+      title={t("reset")}
+      action={resetTwoFactor}
+      submitLabel={t("reset")}
+    >
+      <input type="hidden" name="id" value={id} />
+      <p className="text-sm">{t("resetHint", { name })}</p>
     </CrudDialog>
   );
 }

@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { findUserByEmail } from "@/server/account-security";
 
 // Generisches OIDC/SSO (Authentik, Keycloak, …). Sicherheitsmodell: SSO meldet
 // NUR bereits im System angelegte Benutzer an (Abgleich per E-Mail). Es gibt
@@ -50,12 +50,7 @@ export function ssoAutoLogin(env: NodeJS.ProcessEnv = process.env): boolean {
 
 /** Bestehenden Benutzer per E-Mail (case-insensitive) auflösen. */
 export async function resolveSsoUser(email: string | null | undefined) {
-  const e = email?.trim();
-  if (!e) return null;
-  return prisma.user.findFirst({
-    where: { email: { equals: e, mode: "insensitive" } },
-    select: { id: true, email: true, name: true, role: true, tenantId: true, locale: true, superAdmin: true },
-  });
+  return findUserByEmail(email);
 }
 
 // --- Single Logout (#149) ---
@@ -116,11 +111,4 @@ export async function verifyLogoutToken(token: string) {
   if (jwks?.uri !== d.jwks_uri) jwks = { uri: d.jwks_uri, set: createRemoteJWKSet(new URL(d.jwks_uri)) };
   const { payload } = await jwtVerify(token, jwks.set, { issuer: d.issuer ?? cfg.issuer, audience: cfg.clientId, maxTokenAge: "10m" });
   return logoutTokenClaims(payload);
-}
-
-/** Wurde die SSO-Sitzung (begonnen um loginAt) per Back-Channel-Logout beendet? */
-export async function ssoSessionRevoked(userId: string | undefined, loginAt: unknown) {
-  if (!userId) return false;
-  const u = await prisma.user.findUnique({ where: { id: userId }, select: { sessionsRevokedAt: true } });
-  return !!u?.sessionsRevokedAt && u.sessionsRevokedAt.getTime() > (typeof loginAt === "number" ? loginAt : 0);
 }

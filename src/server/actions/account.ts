@@ -8,7 +8,9 @@ import type { ActionState } from "@/lib/schemas";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getToken } from "next-auth/jwt";
-import { signOut } from "@/auth";
+import { endOtherSessions, signOut } from "@/auth";
+import { PAIR_RULE, loginThrottle } from "@/lib/login-throttle";
+import { newPassword } from "@/lib/password";
 import { ssoLogoutUrl } from "@/lib/sso";
 import { routing } from "@/i18n/routing";
 
@@ -17,13 +19,19 @@ export async function changePassword(_p: ActionState, fd: FormData): Promise<Act
   const user = await requireUser();
   const current = String(fd.get("current") ?? "");
   const next = String(fd.get("next") ?? "");
-  if (next.length < 6) return { error: "Neues Passwort zu kurz (min. 6 Zeichen)." };
+  const pw = newPassword.safeParse(next);
+  if (!pw.success) return { error: pw.error.issues[0].message };
+  const attempt = loginThrottle.begin([{ key: `own:${user.id}`, rule: PAIR_RULE }]);
+  if (!attempt) return { error: "Zu viele Fehlversuche. Bitte in einigen Minuten erneut versuchen." };
 
   const dbUser = await prisma.user.findUnique({ where: { id: user.id } });
   if (!dbUser || !(await bcrypt.compare(current, dbUser.passwordHash))) {
     return { error: "Aktuelles Passwort ist falsch." };
   }
-  await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(next, 10) } });
+  attempt.success();
+  // andere Sitzungen (verlorenes Gerät, fremder Zugriff) enden, diese bleibt
+  const revoke = await endOtherSessions(true);
+  await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(next, 10), ...revoke } });
   await audit(user, "UPDATE", "User", user.id, "Passwort geändert");
   return { ok: true };
 }
