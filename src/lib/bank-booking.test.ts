@@ -274,6 +274,13 @@ describe("Zuordnung nur bei eindeutigem Zahler", () => {
     expect(takeCharges([c("a", h, 400), c("b", h)], e("Hans Müller"))).toEqual([{ id: "b", amount: 650 }]);
     expect(takeCharges([c("nov", h, 650, { group: "L:2026-11" }), c("dez", h, 650, { group: "L:2026-12" })], e("Hans Müller"))).toEqual([{ id: "nov", amount: 650 }]);
   });
+  it("schon bezahlte Mieter zählen mit: deren zweite Zahlung geht nicht an den Namensvetter", () => {
+    const o = () => [c("a", p("Hans", "Müller")), c("b", p("Bernd", "Müller"), 0)];
+    expect(takeCharge(o(), e("Bernd Müller"))).toBeNull();
+    expect(takeCharge(o(), e("Petra Müller"))).toBeNull();
+    expect(takeCharge(o(), e("Hans Müller"))).toBe("a");
+    expect(takeCharge([c("a", p("Hans", "Müller"))], e("Petra Müller"))).toBe("a"); // Partnerin, Name nur einmal vergeben
+  });
   it("Einzelposten des einen und Summe des anderen Vertrags: unklar", () => {
     const o = [c("a", p("Hans", "Müller")), c("b1", p("Eva", "Müller"), 500, { group: "B:2026-11" }), c("b2", p("Eva", "Müller"), 150, { group: "B:2026-11" })];
     expect(takeCharges(o, e("Müller"))).toBeNull();
