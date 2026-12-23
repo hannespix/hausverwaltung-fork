@@ -13,8 +13,9 @@ import { epostPing } from "@/lib/adapters/epost";
 import { MAX_RECIPIENT_LINES } from "@/server/letter-pdf";
 import {
   dropLetterPdf, fillPersonPlaceholders, greetingFromForm, withGreeting, refreshLetterStatus, letterProviders, setLetterStatus, letterAttachmentDocs, letterRecipients, senderLines,
-  renderLetterPdf, saveLetterPdf, serialLetterRecipients, serialLetters, tenantGreeting, type LetterProvider, type LetterOptions,
+  renderLetterPdf, saveLetterPdf, serialLetterRecipients, serialLetters, tenantGreeting, type LetterOptions,
 } from "@/server/letters";
+import { optionsOf, providerOf } from "@/lib/letter-shipping";
 import { letterEditable } from "@/lib/letter-draft";
 import { getLocale } from "next-intl/server";
 import { date } from "@/lib/format";
@@ -34,23 +35,6 @@ import { lastRentChange, rentIncreaseText, requestTooEarly } from "@/lib/rent-in
 
 const str = (v: FormDataEntryValue | null) => (typeof v === "string" ? v.trim() : "");
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-function providerOf(fd: FormData): LetterProvider | null {
-  const p = str(fd.get("provider"));
-  return p === "PINGEN" || p === "EPOST" ? p : null;
-}
-
-/** Versandoptionen aus dem Formular; „Versandart“ wird je Anbieter übersetzt. */
-function optionsOf(fd: FormData, provider: LetterProvider): LetterOptions {
-  const mode = str(fd.get("mode")); // standard | fast | registered
-  return {
-    color: fd.get("color") === "on",
-    duplex: fd.get("duplex") === "on",
-    ...(provider === "PINGEN"
-      ? { product: mode === "fast" ? "fast" : mode === "registered" ? "registered" : "cheap" }
-      : { registered: mode === "registered" ? "Einwurf Einschreiben" : null }),
-  };
-}
 
 /**
  * Brief (Status Entwurf) anlegen und das PDF erzeugen und ablegen. Mit draft bleibt es beim
