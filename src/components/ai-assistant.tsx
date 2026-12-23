@@ -27,6 +27,7 @@ export function AiAssistant() {
         <form action={formAction} className="flex flex-col gap-2 sm:flex-row">
           <input
             name="question"
+            aria-label={t("placeholder")}
             placeholder={t("placeholder")}
             className={cn(
               "flex h-9 flex-1 rounded-lg border border-input bg-transparent px-3 text-sm shadow-xs",
