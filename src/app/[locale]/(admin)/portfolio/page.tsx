@@ -52,7 +52,7 @@ export default async function PortfolioPage() {
                   {rows.map((r) => (
                     <DataRow key={r.id} sort={{ name: r.name, risk: r.risk * 100 + r.risks.length, rent: r.rentYear, sqm: r.rentPerSqm, vacancy: r.vacancy, surplus: r.surplus, yield: r.netYield }} search={`${r.name} ${r.city}`} filter={{ risk: String(r.risk) }}>
                       <TableCell className="align-top"><Link href={`/properties/${r.id}`} className="font-medium hover:underline">{r.name}</Link><div className="text-xs text-muted-foreground">{r.city}</div></TableCell>
-                      <TableCell className="max-w-md align-top whitespace-normal">
+                      <TableCell className="max-w-md min-w-56 align-top whitespace-normal">
                         <Badge variant={r.risk === 2 ? "destructive" : r.risk ? "secondary" : "outline"}>{t(`portfolio.level.${r.risk}`)}</Badge>
                         {r.risks.length > 0 && <ul className="mt-1 text-xs text-muted-foreground">{r.risks.map((x) => <li key={x.code}>{risk(x)}</li>)}</ul>}
                       </TableCell>

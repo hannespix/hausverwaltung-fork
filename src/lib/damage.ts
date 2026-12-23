@@ -105,7 +105,10 @@ export function compareOffers<T extends OfferInput>(offers: T[]): OfferRank<T>[]
         // bei nur zwei Angeboten ist jede abweichende Formulierung „fehlend“: dann nur melden, nicht abziehen
         if (missing.length) {
           if (others.length > 1) score -= Math.min(20, 5 * missing.length);
-          reasons.push({ code: "missing", items: missing.slice(0, 5).join(", ") });
+          // ganze Position nennen („Anlage entlüften“), nicht das einzelne Wort
+          const parts = others.flatMap((x) => x.items!.split(/[\n;,]+/)).map((s) => s.trim());
+          const named = missing.map((w) => parts.find((s) => s.length <= 60 && norm(s).includes(norm(w))) ?? w);
+          reasons.push({ code: "missing", items: [...new Set(named)].slice(0, 5).join(", ") });
         }
       }
       if (!o.fixedPrice) {

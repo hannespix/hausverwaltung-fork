@@ -2824,7 +2824,7 @@
     "accept": "Zusagen",
     "reject": "Absagen",
     "rejectMail": "Absagen mit E-Mail",
-    "rejectRest": "{count} übrigen absagen",
+    "rejectRest": "{count, plural, one {Der übrigen Bewerbung absagen} other {Den # übrigen absagen}}",
     "lease": "Mietvertrag anlegen",
     "purge": "Abgesagte löschen",
     "purgeDesc": "Löscht die Daten aller abgesagten Bewerbungen dieser Wohnung endgültig. Üblich ist das einige Monate nach der Absage.",
@@ -2846,8 +2846,10 @@
       "incomeOpen": "Einkommen offen",
       "sizeOpen": "Personenzahl offen",
       "moveInOpen": "Einzug offen",
-      "documentsOpen": "Unterlagen fehlen"
-    }
+      "documentsOpen": "Unterlagen fehlen",
+      "rentOpen": "Einkommen da, Miete der Wohnung fehlt"
+    },
+    "noRent": "Für diese Wohnung ist noch keine Miete hinterlegt. Mit Miete (Wohnungsakte, Vermarktung) wird das Exposé vollständig und das Einkommen vergleichbar."
   },
   "expose": {
     "download": "Exposé (PDF)",
@@ -2967,7 +2969,7 @@
     "usageUp": "{type} in {unit} {year}: {now} statt {before} (+{pct} %). Leck oder Ablesefehler prüfen.",
     "usageZero": "{type} in {unit} {year}: kein Verbrauch, obwohl bewohnt. Zähler prüfen.",
     "repairs": "Hohe Reparaturkosten: {perSqm} je m² im Jahr, zusammen rund {perYear}",
-    "repeated": "{kind}: {count} Meldungen zur selben Stelle in zwölf Monaten, zuletzt {last}. Ursache statt Einzelfall beheben.",
+    "repeated": "{kind}: {count} Meldungen zur selben Stelle in zwölf Monaten, zuletzt „{last}“. Ursache statt Einzelfall beheben.",
     "source": "Übliche Kosten: Betriebskostenspiegel des Deutschen Mieterbunds, Abrechnungsjahr 2024 (Bundesdurchschnitt). Hinweise ersetzen keine Prüfung im Einzelfall."
   },
   "portfolio": {
@@ -2989,12 +2991,12 @@
       "1": "mittel",
       "2": "hoch"
     },
-    "how": "Eigene Kosten sind die nicht umlagefähigen Kosten des letzten Jahres mit Buchungen. WEG-Objekte sind nicht enthalten.",
+    "how": "Eigene Kosten sind die nicht umlagefähigen Kosten des letzten Jahres mit Buchungen. Fehlen Kosten, ist der Überschuss zu hoch. WEG-Objekte sind nicht enthalten.",
     "risk": {
-      "vacancy": "{empty} von {units} Einheiten leer",
+      "vacancy": "{empty} von {units} {units, plural, one {Einheit} other {Einheiten}} leer",
       "concentration": "{pct} % der Miete von einer Partei ({tenant})",
       "arrears": "{amount} Mietrückstand",
-      "ending": "{count} Verträge enden in acht Monaten oder früher",
+      "ending": "{count, plural, one {# Vertrag endet} other {# Verträge enden}} in den nächsten acht Monaten",
       "negative": "{amount} im Jahr nicht gedeckt",
       "thin": "nur {pct} % Überschuss",
       "energy": "hoher Energiebedarf ({value} kWh/m²)",
@@ -3024,7 +3026,7 @@
     "lifetimeField": "Lebensdauer in Jahren (sonst {years})",
     "costField": "Kosten, falls bekannt",
     "overdueList": "Überfällig: {list}",
-    "unknownCount": "{count} Bauteile ohne Jahr",
+    "unknownCount": "{count, plural, one {# Bauteil ohne Jahr} other {# Bauteile ohne Jahr}}",
     "fine": "Alles im Plan",
     "how": "Lebensdauer und Kosten sind grobe Erfahrungswerte je Quadratmeter. Eigene Angaben je Bauteil gehen vor. Für Beschlüsse und Finanzierung bitte Angebote einholen.",
     "kind": {
@@ -3038,7 +3040,9 @@
       "TREPPENHAUS": "Treppenhaus",
       "RAUCHMELDER": "Rauchmelder",
       "HAUSTUER": "Haustür"
-    }
+    },
+    "blank": "Bei {count, plural, one {# Objekt fehlt} other {# Objekten fehlen}} Baujahr und Bauteile. Diese Kosten sind noch nicht enthalten.",
+    "blankOne": "Baujahr und Bauteile fehlen noch. Tragen Sie unten ein, wann etwas zuletzt erneuert wurde, dann rechnet der Plan."
   },
   "energy": {
     "title": "Energie",
@@ -3072,8 +3076,10 @@
       "windows": "Fenster und Fassade bei der nächsten Erneuerung energetisch planen",
       "highUnits": "Deutlich höherer Verbrauch als im Haus üblich: {units}",
       "rising": "Verbrauch um {pct} % gestiegen: Regelung und Ablesung prüfen",
-      "co2Data": "CO₂-Menge aus der Rechnung nachtragen, sonst fehlt die Aufteilung der CO₂-Kosten"
-    }
+      "co2Data": "CO₂-Menge aus der Rechnung nachtragen, sonst fehlt die Aufteilung der CO₂-Kosten",
+      "incomplete": "Die Zählerstände passen nicht zu den Heizkosten, vermutlich fehlen welche. Verbrauch je m² ist so nicht aussagekräftig."
+    },
+    "unknown": "{count, plural, one {# Objekt ohne Verbrauchsdaten} other {# Objekte ohne Verbrauchsdaten}}"
   },
   "inspection": {
     "title": "Objektkontrolle",
@@ -3084,7 +3090,7 @@
     "list": "Kontrollen",
     "empty": "Noch keine Kontrollen.",
     "running": "läuft",
-    "defects": "{count} Mängel",
+    "defects": "{count, plural, one {# Mangel} other {# Mängel}}",
     "due": "Über ein Jahr nicht kontrolliert",
     "noneDue": "Alle Objekte wurden im letzten Jahr kontrolliert.",
     "never": "noch nie",
@@ -3138,7 +3144,7 @@
       "KUENFTIG": "gilt künftig",
       "BESCHLOSSEN": "beschlossen, noch nicht in Kraft"
     },
-    "open": "{count} Objekte betroffen",
+    "open": "{count, plural, one {# Objekt betroffen} other {# Objekte betroffen}}",
     "done": "erledigt",
     "notAffected": "betrifft Sie nicht",
     "todo": "Zu tun",
@@ -3197,7 +3203,8 @@
       "title": "Kabelanschluss ist nicht mehr umlegbar",
       "text": "Kosten für Kabelfernsehen gehören seit Juli 2024 nicht mehr in die Betriebskostenabrechnung.",
       "todo": "Kabelkosten ab 2025 auf „nicht umlagefähig“ stellen."
-    }
+    },
+    "until": "Frist {date}"
   },
   "contract": {
     "title": "Verträge auslesen",
@@ -3210,7 +3217,7 @@
     "paste": "Text einfügen statt Datei",
     "text": "Vertragstext",
     "read": "Vertrag lesen",
-    "hints": "{count} Hinweise",
+    "hints": "{count, plural, one {# Hinweis} other {# Hinweise}}",
     "noticeBy": "kündigen bis {date}",
     "ends": "endet {date}",
     "open": "Dokument öffnen",
@@ -3218,8 +3225,8 @@
     "lease": "Mietverhältnis",
     "deadline": "Laufzeitende {end}. Die Kündigung muss bis {notice} zugehen.",
     "data": "Eckdaten",
-    "missing": "nicht gefunden",
-    "months": "{count} Monate",
+    "missing": "Nicht gefunden: {list}",
+    "months": "{count, plural, one {# Monat} other {# Monate}}",
     "compare": "Abgleich mit dem Bestand",
     "same": "Alle gefundenen Angaben stimmen überein.",
     "differs": "{field}: im Vertrag {contract}, gespeichert {stored}",
@@ -3275,7 +3282,8 @@
       "indexAndSteps": "Index- und Staffelmiete zugleich schließen sich aus.",
       "waiverLong": "Kündigungsverzicht über vier Jahre ist in Formularverträgen unwirksam.",
       "autoRenew": "Der Vertrag verlängert sich von selbst. Die Kündigungsfrist steht im Kalender."
-    }
+    },
+    "nothing": "nichts"
   },
   "ownerReport": {
     "pageTitle": "Eigentümerberichte",

@@ -70,7 +70,10 @@ export function readContractByRules(raw: string): ContractData {
   const near = (re: RegExp) => { const m = t.match(re); return m ? span(m[0].slice(m[0].search(new RegExp(SPAN, "i")))) : null; };
   const partner =
     pick(t, /(?:^|\n)[ \t]*(?:Mieter(?:in)?|Auftragnehmer(?:in)?|Versicherer|Dienstleister|Lieferant)[ \t]*(?:\(\w+\))?[ \t]*:[ \t]*([^\n,;]{3,80})/i) ||
-    pick(t, /\bund\s+((?:Herrn?|Frau|Familie|Firma)[^\n,;]{3,60})/) ;
+    pick(t, /\bund\s+(?:dem\s+|der\s+)?(?:Mieter(?:in)?|Auftragnehmer(?:in)?)\s+((?:Herrn?\s+|Frau\s+|Firma\s+)?[A-ZÄÖÜ][^\n,;]{3,60})/) ||
+    pick(t, /\bund\s+((?:Herrn?|Frau|Familie|Firma)[^\n,;]{3,60})/) ||
+    // Name über „– nachfolgend Mieter genannt –“ bzw. „als Mieter“
+pick(t, /(?:^|\n)[ \t]*([A-ZÄÖÜ][^\n,;:(–]{3,60}?)[ \t]*[,(–-]*[ \t]*(?:nachfolgend|nachstehend|im Folgenden|als)[ \t]+[„"']?(?:der[ \t]+|die[ \t]+)?(?:Mieter|Auftragnehmer)/);
   // eine negierte Erwähnung („eine Indexmiete wird nicht vereinbart“) ist keine Vereinbarung
   const agreed = (k: ClauseKind) => { const q = clauses.find((c) => c.kind === k)?.quote; return !!q && !/\b(?:nicht|keine)\b/i.test(q); };
   return contractSchema.parse({

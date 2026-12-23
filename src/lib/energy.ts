@@ -21,7 +21,7 @@ const CLASSES: [number, string][] = [[30, "A+"], [50, "A"], [75, "B"], [100, "C"
 export const energyClass = (kwhPerSqm: number) => CLASSES.find(([max]) => kwhPerSqm / 1.2 < max)![1];
 
 export type EnergyYear = { year: number; cost: number; co2Kg: number; co2Cost: number; kwh: number };
-export type EnergyTip = { code: "balance" | "ceiling" | "windows" | "highUnits" | "rising" | "co2Data"; saving: number; units?: string; pct?: number };
+export type EnergyTip = { code: "balance" | "ceiling" | "windows" | "highUnits" | "rising" | "co2Data" | "incomplete"; saving: number; units?: string; pct?: number };
 
 /** kWh einer Kostenposition bzw. eines Jahres: gemessen (Wärme- oder Gaszähler), sonst aus dem CO2-Ausstoß zurückgerechnet. */
 export const kwhOf = (measured: number, co2Kg: number, factor: number) => (measured > 0 ? measured : factor > 0 && co2Kg > 0 ? Math.round(co2Kg / factor) : 0);
@@ -36,6 +36,8 @@ export function energyReport(o: {
   const co2 = o.area > 0 && cur.co2Kg > 0 ? co2Split(cur.co2Cost, cur.co2Kg, o.area, o.nonResidential) : null;
   const change = prev && prev.kwh > 0 && cur.kwh > 0 ? Math.round((cur.kwh / prev.kwh - 1) * 100) : null;
   const tips: EnergyTip[] = [];
+  // Über 0,50 € je kWh kostet Heizen nirgends: dann fehlen Zählerstände, und je m² gerechnete Aussagen wären falsch
+  const incomplete = cur.kwh > 0 && cur.cost / cur.kwh > 0.5;
   const round = (n: number) => Math.round(n / 10) * 10;
   if (perSqm > 100) tips.push({ code: "balance", saving: round(cur.cost * 0.08) });
   if (perSqm > 160) tips.push({ code: "ceiling", saving: round(cur.cost * 0.12) });
@@ -48,7 +50,8 @@ export function energyReport(o: {
     const high = heat.filter((h) => h.q > median * 1.5);
     if (high.length) tips.push({ code: "highUnits", saving: 0, units: high.map((h) => h.label).slice(0, 6).join(", ") });
   }
-  if (change != null && change > 10) tips.push({ code: "rising", saving: 0, pct: change });
+  if (incomplete) tips.push({ code: "incomplete", saving: 0 });
+  if (!incomplete && change != null && change > 10) tips.push({ code: "rising", saving: 0, pct: change });
   if (cur.cost > 0 && !cur.kwh) tips.push({ code: "co2Data", saving: 0 });
-  return { ...cur, perSqm: Math.round(perSqm), class: perSqm > 0 ? energyClass(perSqm) : null, co2, change, tips };
+  return { ...cur, perSqm: Math.round(perSqm), incomplete, class: perSqm > 0 && !incomplete ? energyClass(perSqm) : null, co2, change: incomplete ? null : change, tips };
 }

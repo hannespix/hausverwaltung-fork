@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
-import { wallTime } from "@/lib/format";
+import { slotTime } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { parseDecimal, type ActionState } from "@/lib/schemas";
 import { parseInquiry } from "@/lib/applicants";
@@ -57,7 +57,7 @@ async function mails(tenantId: string, ids: string[], kind: keyof typeof texts) 
   const out: string[] = [];
   for (const a of list) {
     const p = a.unit.building.property;
-    const [subject, body] = texts[kind]({ name: `${a.firstName} ${a.lastName}`.trim(), where: `${p.street}, ${p.city} (${a.unit.label})`, when: a.viewingAt ? wallTime(a.viewingAt, df) : "", from: tenant?.name ?? "" });
+    const [subject, body] = texts[kind]({ name: `${a.firstName} ${a.lastName}`.trim(), where: `${p.street}, ${p.city} (${a.unit.label})`, when: a.viewingAt ? slotTime(a.viewingAt, df) : "", from: tenant?.name ?? "" });
     out.push((await prisma.emailMessage.create({ data: { tenantId, toAddress: a.email!, subject, body }, select: { id: true } })).id);
   }
   return out;

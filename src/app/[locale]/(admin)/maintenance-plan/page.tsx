@@ -4,6 +4,7 @@ import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
 import { money } from "@/lib/format";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { loadPlans } from "@/server/insights";
+import { byName } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,20 +25,22 @@ export default async function MaintenancePlanPage({ searchParams }: { searchPara
   const m = (n: number) => money(n, locale, currency);
   const one = id ? all.find((p) => p.id === id) : undefined;
   const kind = (k: string) => t(`plan.kind.${k}`);
-  const list = one ? [one] : [...all].sort((a, b) => b.plan.overdue.length - a.plan.overdue.length || b.plan.total - a.plan.total);
+  const list = one ? [one] : [...all].sort((a, b) => b.plan.overdue.length - a.plan.overdue.length || b.plan.total - a.plan.total || byName(a, b));
   const years = all[0]?.plan.years.map((y, i) => ({ year: y.year, total: list.reduce((s, p) => s + p.plan.years[i].total, 0), parts: list.flatMap((p) => p.plan.years[i].parts) })) ?? [];
   const max = Math.max(1, ...years.map((y) => y.total));
   const total = years.reduce((s, y) => s + y.total, 0);
+  const blank = list.filter((p) => p.plan.parts.every((x) => x.year == null)).length;
   const overdue = list.reduce((s, p) => s + p.plan.overdue.length, 0);
   return (
     <div className="space-y-6">
       <PageHead title={one ? t("plan.titleOne", { name: one.name }) : t("plan.title")} subtitle={t("plan.subtitle")} back={one && { href: "/maintenance-plan", label: t("plan.title") }} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Figure label={t("plan.total")} value={m(total)} />
-        <Figure label={t("plan.perYear")} value={m(Math.ceil(total / 10))} hint={t("plan.perYearHint")} />
+        <Figure label={t("plan.total")} value={total ? m(total) : "–"} />
+        <Figure label={t("plan.perYear")} value={total ? m(Math.ceil(total / 10)) : "–"} hint={t("plan.perYearHint")} />
         <Figure label={t("plan.overdue")} value={String(overdue)} tone={overdue ? "bad" : undefined} />
         {one ? <Figure label={t("plan.reserve")} value={one.reserve == null ? "–" : m(one.reserve)} tone={one.reserve != null && one.reserve < total ? "warn" : undefined} /> : <Figure label={t("plan.properties")} value={String(all.length)} />}
       </div>
+      {blank > 0 && <p className="rounded-xl border border-amber-500/50 bg-amber-500/10 px-4 py-3 text-sm">{one ? t("plan.blankOne") : t("plan.blank", { count: blank })}</p>}
       <Card>
         <CardHeader><CardTitle className="text-base">{t("plan.years")}</CardTitle></CardHeader>
         <CardContent className="space-y-1.5">
@@ -87,7 +90,7 @@ export default async function MaintenancePlanPage({ searchParams }: { searchPara
             {list.map((p) => (
               <Link key={p.id} href={`/maintenance-plan?id=${p.id}`} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:bg-muted/50">
                 <span className="min-w-0"><span className="font-medium">{p.name}</span><span className="block text-muted-foreground">{p.plan.overdue.length ? t("plan.overdueList", { list: p.plan.overdue.map(kind).join(", ") }) : p.plan.unknown.length ? t("plan.unknownCount", { count: p.plan.unknown.length }) : t("plan.fine")}</span></span>
-                <span className="shrink-0 tabular-nums">{m(p.plan.total)}</span>
+                <span className="shrink-0 tabular-nums">{p.plan.total ? m(p.plan.total) : "–"}</span>
               </Link>
             ))}
           </CardContent>

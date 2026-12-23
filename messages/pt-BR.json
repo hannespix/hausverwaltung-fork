@@ -2824,7 +2824,7 @@
     "accept": "Aceitar",
     "reject": "Recusar",
     "rejectMail": "Recusar por e-mail",
-    "rejectRest": "Recusar os outros {count}",
+    "rejectRest": "{count, plural, one {Recusar a outra} other {Recusar as outras #}}",
     "lease": "Criar contrato",
     "purge": "Excluir recusadas",
     "purgeDesc": "Exclui definitivamente os dados das candidaturas recusadas. Costuma ser feito alguns meses após a recusa.",
@@ -2846,8 +2846,10 @@
       "incomeOpen": "Renda em aberto",
       "sizeOpen": "Nº de pessoas em aberto",
       "moveInOpen": "Mudança em aberto",
-      "documentsOpen": "Faltam documentos"
-    }
+      "documentsOpen": "Faltam documentos",
+      "rentOpen": "Renda informada, falta o aluguel da unidade"
+    },
+    "noRent": "Ainda não há aluguel para esta unidade. Com ele (ficha, locação) o folheto fica completo e a renda pode ser comparada."
   },
   "expose": {
     "download": "Folheto (PDF)",
@@ -2967,7 +2969,7 @@
     "usageUp": "{type} em {unit} {year}: {now} em vez de {before} (+{pct} %). Verificar vazamento ou leitura.",
     "usageZero": "{type} em {unit} {year}: sem consumo apesar de ocupado. Verificar medidor.",
     "repairs": "Custos altos de reparo: {perSqm} por m² ao ano, cerca de {perYear}",
-    "repeated": "{kind}: {count} avisos do mesmo local em doze meses, último em {last}. Resolva a causa.",
+    "repeated": "{kind}: {count} avisos do mesmo local em doze meses, último “{last}”. Resolva a causa.",
     "source": "Custos médios: levantamento 2024 do Deutscher Mieterbund (Alemanha). As dicas não substituem a verificação do caso."
   },
   "portfolio": {
@@ -2989,12 +2991,12 @@
       "1": "médio",
       "2": "alto"
     },
-    "how": "Custos próprios são os não repassáveis do último ano com lançamentos. Condomínios não incluídos.",
+    "how": "Custos próprios são os não repassáveis do último ano com lançamentos. Se faltarem custos, o saldo fica alto demais. Condomínios não incluídos.",
     "risk": {
-      "vacancy": "{empty} de {units} unidades vazias",
+      "vacancy": "{empty} de {units} {units, plural, one {unidade vazia} other {unidades vazias}}",
       "concentration": "{pct} % do aluguel de um só ({tenant})",
       "arrears": "{amount} em atraso",
-      "ending": "{count} contratos terminam em até oito meses",
+      "ending": "{count, plural, one {# contrato termina} other {# contratos terminam}} em até oito meses",
       "negative": "{amount} por ano sem cobertura",
       "thin": "apenas {pct} % de saldo",
       "energy": "alta demanda energética ({value} kWh/m²)",
@@ -3024,7 +3026,7 @@
     "lifetimeField": "Vida útil em anos (senão {years})",
     "costField": "Custo, se conhecido",
     "overdueList": "Atrasado: {list}",
-    "unknownCount": "{count} componentes sem ano",
+    "unknownCount": "{count, plural, one {# componente sem ano} other {# componentes sem ano}}",
     "fine": "Tudo em dia",
     "how": "Vida útil e custos são valores aproximados por m². Seus dados têm prioridade. Peça orçamentos antes de decidir.",
     "kind": {
@@ -3038,7 +3040,9 @@
       "TREPPENHAUS": "Escadaria",
       "RAUCHMELDER": "Detectores de fumaça",
       "HAUSTUER": "Porta de entrada"
-    }
+    },
+    "blank": "{count, plural, one {# imóvel não tem} other {# imóveis não têm}} ano de construção nem componentes. Esses custos ainda não estão incluídos.",
+    "blankOne": "Faltam ano de construção e componentes. Informe abaixo quando foram renovados e o plano calcula."
   },
   "energy": {
     "title": "Energia",
@@ -3072,8 +3076,10 @@
       "windows": "Planejar janelas e fachada eficientes na próxima reforma",
       "highUnits": "Consumo bem acima do usual no prédio: {units}",
       "rising": "Consumo subiu {pct} %: verificar regulagem e leituras",
-      "co2Data": "Informe a quantidade de CO₂ da fatura, senão falta a divisão dos custos"
-    }
+      "co2Data": "Informe a quantidade de CO₂ da fatura, senão falta a divisão dos custos",
+      "incomplete": "As leituras não batem com os custos; provavelmente faltam algumas. O consumo por m² não é representativo."
+    },
+    "unknown": "{count, plural, one {# imóvel sem dados de consumo} other {# imóveis sem dados de consumo}}"
   },
   "inspection": {
     "title": "Vistorias",
@@ -3084,7 +3090,7 @@
     "list": "Vistorias",
     "empty": "Ainda sem vistorias.",
     "running": "em andamento",
-    "defects": "{count} defeitos",
+    "defects": "{count, plural, one {# defeito} other {# defeitos}}",
     "due": "Sem vistoria há mais de um ano",
     "noneDue": "Todos os imóveis foram vistoriados no último ano.",
     "never": "nunca",
@@ -3138,7 +3144,7 @@
       "KUENFTIG": "futura",
       "BESCHLOSSEN": "aprovada, ainda não em vigor"
     },
-    "open": "{count} imóveis afetados",
+    "open": "{count, plural, one {# imóvel afetado} other {# imóveis afetados}}",
     "done": "concluído",
     "notAffected": "não afeta você",
     "todo": "A fazer",
@@ -3197,7 +3203,8 @@
       "title": "TV a cabo não pode mais ser repassada",
       "text": "Desde julho de 2024, custos de TV a cabo não entram mais na prestação de contas.",
       "todo": "Marcar custos de cabo a partir de 2025 como não repassáveis."
-    }
+    },
+    "until": "prazo {date}"
   },
   "contract": {
     "title": "Ler contratos",
@@ -3210,7 +3217,7 @@
     "paste": "Colar texto",
     "text": "Texto do contrato",
     "read": "Ler contrato",
-    "hints": "{count} avisos",
+    "hints": "{count, plural, one {# aviso} other {# avisos}}",
     "noticeBy": "rescindir até {date}",
     "ends": "termina em {date}",
     "open": "Abrir documento",
@@ -3218,8 +3225,8 @@
     "lease": "Locação",
     "deadline": "Fim em {end}. A rescisão deve chegar até {notice}.",
     "data": "Dados principais",
-    "missing": "não encontrado",
-    "months": "{count} meses",
+    "missing": "Não encontrado: {list}",
+    "months": "{count, plural, one {# mês} other {# meses}}",
     "compare": "Comparação com o cadastro",
     "same": "Todos os dados encontrados conferem.",
     "differs": "{field}: contrato {contract}, cadastrado {stored}",
@@ -3275,7 +3282,8 @@
       "indexAndSteps": "Indexação e escalonamento se excluem.",
       "waiverLong": "Renúncia acima de quatro anos é inválida em contratos padrão.",
       "autoRenew": "O contrato renova automaticamente. O prazo está no calendário."
-    }
+    },
+    "nothing": "nada"
   },
   "ownerReport": {
     "pageTitle": "Relatórios ao proprietário",

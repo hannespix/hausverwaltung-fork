@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { getDateLocale } from "@/lib/date-locale";
-import { wallTime } from "@/lib/format";
+import { slotTime } from "@/lib/format";
 import { verifyPollToken } from "@/lib/poll-token";
 import { PollAnswer } from "@/components/poll-answer";
 
@@ -35,10 +35,10 @@ export default async function PollAnswerPage({ params }: { params: Promise<{ tok
           {p.status === "OFFEN" ? (
             <PollAnswer
               token={decodeURIComponent(token)} name={me.name} answered={!!me.answeredAt} comment={me.comment ?? ""}
-              slots={p.slots.map((s) => ({ id: s.id, label: wallTime(s.start, df), yes: me.answers.some((a) => a.slotId === s.id && a.yes) }))}
+              slots={p.slots.map((s) => ({ id: s.id, label: slotTime(s.start, df), yes: me.answers.some((a) => a.slotId === s.id && a.yes) }))}
             />
           ) : (
-            <p className="rounded-lg border p-4 font-medium">{p.status === "BESTAETIGT" && p.appointment ? t("pollAnswer.confirmed", { date: wallTime(p.appointment.start, df) }) : t("pollAnswer.closed")}</p>
+            <p className="rounded-lg border p-4 font-medium">{p.status === "BESTAETIGT" && p.appointment ? t("pollAnswer.confirmed", { date: slotTime(p.appointment.start, df) }) : t("pollAnswer.closed")}</p>
           )}
         </>
       )}

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ActionButton } from "@/components/action-button";
 import { getDateLocale } from "@/lib/date-locale";
-import { wallTime } from "@/lib/format";
+import { slotTime } from "@/lib/format";
 import { evaluatePoll, pollStuck } from "@/lib/poll";
 import { pollToken } from "@/lib/poll-token";
 import { Link } from "@/i18n/navigation";
@@ -34,12 +34,12 @@ export async function PollCard({ poll, canWrite, showTicket }: { poll: PollData;
         <Badge variant={poll.status === "BESTAETIGT" ? "default" : "outline"}>{t(`poll.status.${poll.status}`)}</Badge>
       </CardHeader>
       <CardContent className="space-y-3">
-        {poll.status === "BESTAETIGT" && poll.appointment && <p className="font-medium">{wallTime(poll.appointment.start, df)}</p>}
+        {poll.status === "BESTAETIGT" && poll.appointment && <p className="font-medium">{slotTime(poll.appointment.start, df)}</p>}
         {open && pollStuck(ranked, poll.participants) && <p className="text-sm text-amber-700 dark:text-amber-400">{t("poll.stuck")}</p>}
         {open && ranked.map((s, i) => (
           <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
             <div className="space-y-1">
-              <div className="text-sm font-medium">{wallTime(s.start, df)}{i === 0 && s.fits && <Badge className="ml-2">{t("poll.best")}</Badge>}</div>
+              <div className="text-sm font-medium">{slotTime(s.start, df)}{i === 0 && s.fits && <Badge className="ml-2">{t("poll.best")}</Badge>}</div>
               <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
                 {poll.participants.map((p) => {
                   const a = answer.get(`${s.id}|${p.id}`);

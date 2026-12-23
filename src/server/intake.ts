@@ -8,7 +8,8 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/upload-limit";
 
 // Kleine Helfer der Vorgangs-Aktionen: Eingaben prüfen, Datei ablegen, Links in E-Mails.
 
-export const str = (fd: FormData, k: string, max = 500) => String(fd.get(k) ?? "").trim().slice(0, max);
+// Browser schicken Zeilenenden aus Textfeldern als \r\n; alle Leser erwarten \n
+export const str = (fd: FormData, k: string, max = 500) => String(fd.get(k) ?? "").replace(/\r\n?/g, "\n").trim().slice(0, max);
 export const orNull = (s: string) => s || null;
 export function intIn(fd: FormData, k: string, min: number, max: number): number | null {
   const n = Math.round(Number(str(fd, k)));

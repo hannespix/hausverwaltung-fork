@@ -18,6 +18,7 @@ import { fetchUrl, UrlFetchError } from "@/lib/url-fetch";
 import { ocrDocument, OcrError, queueOcr } from "@/lib/ocr";
 import { DOCUMENT_CATEGORIES, rentIncreaseSchema } from "@/lib/schemas";
 import { DocumentFileError, replaceDocumentFile } from "@/lib/document-file";
+import { parseInquiry } from "@/lib/applicants";
 import { audit } from "@/lib/audit";
 
 // Dedizierte Operationen (kein reines CRUD) für REST-API + MCP.
@@ -281,6 +282,46 @@ export const OPERATIONS: Record<string, Op> = {
       const body: Args = { reporterMessage: need(a, "message") };
       for (const k of ["status", "visitAt"]) if (k in a) body[k] = a[k];
       return patchTicket(p, ticketId, body, a.notifyReporter !== false && a.notifyReporter !== "false");
+    },
+  },
+
+  add_offer: {
+    description: "Handwerkerangebot zu einem Ticket erfassen. Vergleich danach über compare_offers.",
+    params: { ticketId: "Ticket-ID", company: "Firma", amount: "Betrag brutto (Zahl)", items: "optional: Leistungen, je Zeile eine", startDate: "optional: YYYY-MM-DD", warrantyYears: "optional: Jahre", fixedPrice: "optional: false = Kostenvoranschlag" },
+    required: ["ticketId", "company", "amount"],
+    run: async (p, a) => {
+      const ticket = await prisma.ticket.findFirst({ where: { id: String(need(a, "ticketId")), tenantId: p.tenantId }, select: { id: true } });
+      if (!ticket) throw new ApiWriteError("Ticket nicht gefunden", 404);
+      const amount = Math.round(Number(need(a, "amount")) * 100) / 100;
+      if (!(amount > 0 && amount < 1e9)) throw new ApiWriteError("amount muss eine Zahl über 0 sein", 400);
+      const startDate = a.startDate ? new Date(String(a.startDate)) : null;
+      if (startDate && isNaN(+startDate)) throw new ApiWriteError("startDate ungültig (YYYY-MM-DD)", 400);
+      const years = Math.trunc(Number(a.warrantyYears));
+      const company = String(need(a, "company")).slice(0, 200);
+      const o = await prisma.offer.create({ data: { tenantId: p.tenantId, ticketId: ticket.id, company, amount, items: s(a.items)?.slice(0, 5000), startDate, warrantyYears: years > 0 && years <= 30 ? years : null, fixedPrice: a.fixedPrice !== false && a.fixedPrice !== "false" } });
+      await audit(actorOf(p), "CREATE", "Offer", o.id, company);
+      return { id: o.id };
+    },
+  },
+
+  add_applicant: {
+    description: "Bewerbung für eine Einheit erfassen. Mit message (Anfragetext) werden fehlende Angaben daraus gelesen.",
+    params: { unitId: "Einheit-ID", message: "optional: Anfragetext", firstName: "optional", lastName: "Nachname (oder aus message)", email: "optional", phone: "optional", persons: "optional: Anzahl", netIncome: "optional: Haushaltsnetto im Monat", moveIn: "optional: YYYY-MM-DD" },
+    required: ["unitId"],
+    run: async (p, a) => {
+      const unit = await prisma.unit.findFirst({ where: { id: String(need(a, "unitId")), tenantId: p.tenantId }, select: { id: true } });
+      if (!unit) throw new ApiWriteError("Einheit nicht gefunden", 404);
+      const message = s(a.message)?.replace(/\r\n?/g, "\n").slice(0, 10_000) ?? "";
+      const r = parseInquiry(message);
+      const lastName = (s(a.lastName) || r.lastName).slice(0, 120);
+      if (!lastName) throw new ApiWriteError("lastName erforderlich", 400);
+      const persons = Math.trunc(Number(a.persons ?? r.persons)), income = Number(a.netIncome ?? r.netIncome), moveIn = new Date(s(a.moveIn) || r.moveIn || "x");
+      const x = await prisma.applicant.create({ data: {
+        tenantId: p.tenantId, unitId: unit.id, lastName, firstName: (s(a.firstName) || r.firstName).slice(0, 120), email: s(a.email) || r.email || null, phone: s(a.phone) || r.phone || null, message: message || null,
+        persons: persons > 0 && persons < 30 ? persons : null, netIncome: income > 0 && income < 1e7 ? income : null, moveIn: isNaN(+moveIn) ? null : moveIn,
+      } });
+      await audit(actorOf(p), "CREATE", "Applicant", x.id, lastName);
+      return { id: x.id };
     },
   },
 

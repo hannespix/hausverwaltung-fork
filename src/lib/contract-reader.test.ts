@@ -39,6 +39,14 @@ describe("Mietvertrag lesen", () => {
   });
 });
 
+describe("Vertragspartner in üblichen Schreibweisen", () => {
+  it.each([
+    ["Mietvertrag\nzwischen Vermieter Muster GmbH und Mieter Max Schneider\nKaltmiete 500,00 €", "Max Schneider"],
+    ["Mietvertrag\nMuster GmbH, nachfolgend Vermieter genannt\nund\nEva Beispiel, nachfolgend Mieter genannt\nKaltmiete 500,00 €", "Eva Beispiel"],
+    ["Mietvertrag zwischen Muster GmbH und Frau Eva Beispiel, Musterweg 1", "Eva Beispiel"],
+  ])("%#", (text, partner) => expect(readContractByRules(text).partner).toBe(partner));
+});
+
 describe("Dienstleistungsvertrag", () => {
   const c = readContractByRules("Wartungsvertrag\nAuftragnehmer: Aufzug Beispiel GmbH\nDer Vertrag beginnt am 01.01.2025 und endet am 31.12.2026. Die Vergütung beträgt jährlich 1.480,00 EUR. Der Vertrag verlängert sich stillschweigend um jeweils ein Jahr, wenn er nicht mit einer Kündigungsfrist von drei Monaten zum Ablauf gekündigt wird.");
   it("Laufzeit, Frist, Verlängerung", () => {

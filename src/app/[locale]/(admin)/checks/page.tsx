@@ -30,7 +30,7 @@ export default async function ChecksPage() {
       case "usageUp": return t("check.usageUp", { type: type(a.type), unit: a.unit, year: a.year, now: a.now.toLocaleString(locale), before: a.before.toLocaleString(locale), pct: a.pct });
       case "usageZero": return t("check.usageZero", { type: type(a.type), unit: a.unit, year: a.year });
       case "repairs": return t("check.repairs", { perSqm: m(a.perSqm), perYear: m(a.perYear) });
-      case "repeated": return t("check.repeated", { kind: t(`damageKind.${a.kind}`), count: a.count, last: date(a.last, df) });
+      case "repeated": return t("check.repeated", { kind: t(`damageKind.${a.kind}`), count: a.count, last: a.last });
     }
   };
   const invoiceText = (f: InvoiceFinding) => {

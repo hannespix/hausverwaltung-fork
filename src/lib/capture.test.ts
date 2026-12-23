@@ -17,6 +17,11 @@ describe("Telefonnotiz und Besprechung", () => {
     const f = (s: string) => readDue(s, now);
     expect([f("heute noch"), f("bis morgen"), f("Guten Morgen"), f("am Mittwoch"), f("nächste Woche"), f("am 5.1."), f("irgendwann")]).toEqual(["2027-01-13", "2027-01-14", "", "2027-01-20", "2027-01-22", "2028-01-05", ""]);
   });
+  it("zwei Fristen in einem Satz werden zwei Aufgaben", () => {
+    expect(captureByRules("Bitte bis Freitag einen Handwerker schicken und am 04.01.2027 zurückrufen. Bitte Fenster und Türen prüfen.", new Date("2026-12-23T10:00:00Z")).tasks).toEqual([
+      { title: "Bitte bis Freitag einen Handwerker schicken", due: "2026-12-25" }, { title: "Am 04.01.2027 zurückrufen", due: "2027-01-04" }, { title: "Bitte Fenster und Türen prüfen", due: "" },
+    ]);
+  });
   it("leerer Text stürzt nicht ab", () => {
     expect(captureByRules("", now)).toMatchObject({ title: "", tasks: [] });
   });

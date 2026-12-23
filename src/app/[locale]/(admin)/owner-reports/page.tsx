@@ -1,6 +1,7 @@
 import { FileText, Send } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { requireWriter } from "@/lib/rbac";
+import { byName } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
@@ -19,6 +20,7 @@ export default async function OwnerReportsPage() {
   const t = await getTranslations();
   const df = await getDateLocale(await getLocale());
   const props = await prisma.property.findMany({ where: { tenantId: user.tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true, ownerReportCycle: true, ownerReports: { orderBy: { periodTo: "desc" }, take: 3 } } });
+  props.sort(byName);
   const periods = recentPeriods(new Date()).map((k) => ({ value: k, label: k.replace("-Q", ` ${t("ownerReport.quarter")} `) }));
   return (
     <div className="space-y-6">

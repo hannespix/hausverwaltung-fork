@@ -35,6 +35,13 @@ describe("Anfrage lesen", () => {
     const r = parseInquiry("Name: Tom Beispiel\nE-Mail: tom@example.org\nPersonenzahl: 1\nEinzug: 01.06.2027\n");
     expect([r.firstName, r.lastName, r.persons, r.moveIn]).toEqual(["Tom", "Beispiel", 1, "2027-06-01"]);
   });
+  it("Personenzahl in Worten", () => {
+    expect(parseInquiry("Wir sind zu fünft.").persons).toBe(5);
+    expect(parseInquiry("Meine Frau und ich ziehen zu zweit ein.").persons).toBe(2);
+  });
+  it("Einkommen ohne hinterlegte Miete ist kein fehlendes Einkommen", () => {
+    expect(scoreApplicant({ persons: 2, netIncome: 3000, moveIn: null, email: null, phone: null, documentsOk: false, status: "NEU" }, { warm: null, area: 60, free: null }).reasons).toContainEqual({ code: "rentOpen", ok: null });
+  });
   it("ohne Angaben bleibt alles leer", () => {
     expect(parseInquiry("Ist die Wohnung noch frei?")).toEqual({ firstName: "", lastName: "", email: "", phone: "", persons: null, netIncome: null, moveIn: "" });
   });

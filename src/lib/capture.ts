@@ -39,6 +39,16 @@ export function readDue(s: string, now: Date): string {
 const TODO = /\b(muss|muessen|soll|sollen|sollte|bitte|kuemmert sich|uebernimmt|beauftrag\w*|zurueckrufen|rueckruf|anrufen|nachfragen|schickt|schicken|senden|klaeren|klaert|pruefen|prueft|einholen|holt|besorgen|erledigen|to-?do|aufgabe|organisier\w*|veranlassen|terminieren|vereinbaren)\b/;
 const NOISE = /^(hallo|guten (tag|morgen|abend)|danke|vielen dank|tschuess|auf wiederhoeren|mit freundlichen|viele gruesse)\b/;
 
+/** „bis Freitag Handwerker schicken und am 4.1. zurückrufen“ sind zwei Aufgaben. */
+function splitTasks(s: string, now: Date): string[] {
+  const parts = s.split(/\s+und\s+/);
+  for (let i = 1; i < parts.length; i++) {
+    const a = parts.slice(0, i).join(" und "), b = parts.slice(i).join(" und ");
+    if ([a, b].every((x) => TODO.test(norm(x)) && readDue(x, now))) return [a, b.charAt(0).toUpperCase() + b.slice(1)];
+  }
+  return [s];
+}
+
 export function captureByRules(text: string, now: Date): CaptureResult {
   const all = sentences(text).filter((s) => !NOISE.test(norm(s)) || s.length > 60);
   const kind = damageKind(text);
@@ -51,7 +61,7 @@ export function captureByRules(text: string, now: Date): CaptureResult {
     : /schaden|bruch|schimmel|undicht|feucht|kaputt/.test(t) ? "SCHADEN"
     : kind !== "SONST" ? "STOERUNG" : "SONSTIGES";
   const key = all.find((s) => damageKind(s) === kind && kind !== "SONST") ?? all[0] ?? "";
-  const tasks = all.filter((s) => TODO.test(norm(s))).slice(0, 12).map((s) => ({ title: cap(s.replace(/^(to-?do|aufgabe)\s*:?\s*/i, "").replace(/[.]$/, ""), 160), due: readDue(s, now) }));
+  const tasks = all.filter((s) => TODO.test(norm(s))).flatMap((s) => splitTasks(s, now)).slice(0, 12).map((s) => ({ title: cap(s.replace(/^(to-?do|aufgabe)\s*:?\s*/i, "").replace(/[.]$/, ""), 160), due: readDue(s, now) }));
   return {
     title: cap(key.replace(/[.!]$/, ""), 80),
     summary: all.length <= 5 ? all.join("\n") : [...new Set([all[0], key, ...all.filter((s) => TODO.test(norm(s)) || new RegExp(DATE_RE).test(s) || /€|euro|beschl|einig|ergebnis|entschied/i.test(s))])].slice(0, 8).join("\n"),

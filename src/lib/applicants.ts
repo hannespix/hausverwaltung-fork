@@ -12,7 +12,7 @@ export type ApplicantReason =
   | { code: "moveInFits"; ok: true }
   | { code: "moveInOff"; ok: boolean; days: number; early: boolean }
   | { code: "documents"; ok: true }
-  | { code: "incomeOpen" | "sizeOpen" | "moveInOpen" | "documentsOpen"; ok: null };
+  | { code: "incomeOpen" | "rentOpen" | "sizeOpen" | "moveInOpen" | "documentsOpen"; ok: null };
 
 /** warm = Warmmiete im Monat, area = Wohnfläche, free = frei ab. Höchstens 100 Punkte. */
 export function scoreApplicant(a: ApplicantInput, unit: { warm: number | null; area: number; free: Date | null }) {
@@ -22,7 +22,7 @@ export function scoreApplicant(a: ApplicantInput, unit: { warm: number | null; a
     const q = unit.warm / a.netIncome;
     score += q <= 0.33 ? 40 : q <= 0.4 ? 25 : q <= 0.5 ? 10 : 0;
     reasons.push({ code: "income", ok: q <= 0.4, pct: Math.round(q * 100) });
-  } else reasons.push({ code: "incomeOpen", ok: null });
+  } else reasons.push({ code: a.netIncome ? "rentOpen" : "incomeOpen", ok: null });
   if (a.persons && unit.area) {
     const each = unit.area / a.persons;
     score += each >= 15 ? 25 : each >= 10 ? 12 : 0;
@@ -56,7 +56,8 @@ export function parseInquiry(text: string): InquiryData {
   const persons =
     Number(pick(text, /[Pp]ersonen(?:zahl|anzahl)?[ \t]*[:=][ \t]*(\d{1,2})\b/)) ||
     Number(pick(text, /(?:^|[^\d/+.-])(\d)[ \t]*(?:-?[ \t]*köpfig|Personen)/)) ||
-    (/zu zweit|partner(?:in)? und ich|ich und mein\w* (?:partner|freund|frau|mann)/i.test(text) ? 2 : /\b(?:alleine?|single|einzelperson)\b/i.test(text) ? 1 : 0);
+    ({ zweit: 2, dritt: 3, viert: 4, fünft: 5, sechst: 6 }[pick(text, /\bzu (zweit|dritt|viert|fünft|sechst)(?![a-zäöüß])/i).toLowerCase()] ?? 0) ||
+    (/partner(?:in)? und ich|ich und mein\w* (?:partner|freund|frau|mann)/i.test(text) ? 2 : /\b(?:alleine?|single|einzelperson)\b/i.test(text) ? 1 : 0);
   return {
     firstName: parts.length > 1 ? parts.slice(0, -1).join(" ") : "",
     lastName: parts.at(-1) ?? "",

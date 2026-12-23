@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { getTranslations } from "next-intl/server";
+import { damageKind } from "@/lib/damage";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
@@ -44,6 +46,9 @@ export async function analyseCapture(_p: CaptureState, fd: FormData): Promise<Ca
     instruction: `Fasse die Telefonnotiz oder Besprechung zusammen. Heute ist ${now.toISOString().slice(0, 10)}. JSON: {"title": kurzer Betreff, "summary": sachliche Zusammenfassung mit Beschlüssen in Stichpunkten, "category": STOERUNG|SCHADEN|WARTUNG|RECHNUNG|VERTRAG|SONSTIGES, "priority": NIEDRIG|MITTEL|HOCH (HOCH nur bei Gefahr, Wasser, Gas, Strom, Heizungsausfall), "tasks": [{"title": Aufgabe mit Zuständigem, "due": Datum oder null}]}`,
   });
   const c = matchContact(text, await contacts(user.tenantId, now));
+  // ohne KI wäre der Betreff der halbe erste Satz: bei erkanntem Schaden lieber „Heizung und Warmwasser, EG rechts“
+  const kind = damageKind(text);
+  if (r.source === "REGELN" && kind !== "SONST") r.data.title = [(await getTranslations("damageKind"))(kind), c?.unitLabel].filter(Boolean).join(", ");
   return { result: { ...r.data, title: r.data.title || text.slice(0, 80), source: r.source, failed: r.failed, contact: c && { id: c.id, name: c.name }, propertyId: c?.propertyId ?? "", unitId: c?.unitId ?? "" } };
 }
 

@@ -28,7 +28,7 @@ export function Figure({ label, value, hint, tone }: { label: string; value: str
   return (
     <div className="rounded-xl border bg-card px-4 py-3">
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className={`text-xl font-semibold tabular-nums ${tone === "bad" ? "text-destructive" : tone === "warn" ? "text-amber-700 dark:text-amber-400" : ""}`}>{value}</div>
+      <div className={`text-lg font-semibold tabular-nums sm:text-xl ${tone === "bad" ? "text-destructive" : tone === "warn" ? "text-amber-700 dark:text-amber-400" : ""}`}>{value}</div>
       {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
     </div>
   );

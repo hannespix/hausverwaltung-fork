@@ -3,6 +3,7 @@ import * as data from "@/lib/api-data";
 import { apiCreate, apiUpdate, apiDelete, listEntities, ENTITIES } from "@/lib/api-write";
 import { runOperation, listOperations, OPERATION_NAMES } from "@/lib/api-ops";
 import { computeStatement } from "@/server/statements";
+import { INSIGHTS } from "@/server/api-insights";
 import { getDocumentText } from "@/lib/document-text";
 import { documentFile } from "@/lib/document-file";
 
@@ -324,6 +325,12 @@ const TOOLS: Tool[] = [
         type: a.type ? String(a.type) : undefined,
       }),
   },
+  // Auswertungen (nur lesend)
+  ...Object.entries(INSIGHTS).map(([name, i]) => ({
+    name, description: i.description,
+    inputSchema: obj(Object.fromEntries(Object.entries(i.params).map(([k, d]) => [k, { ...(k === "year" ? int : str), description: d }])), i.required),
+    run: (p: ApiPrincipal, a: Record<string, unknown>) => i.run(p.tenantId, a),
+  })),
 ];
 
 const rpc = (id: unknown, result: unknown) => Response.json({ jsonrpc: "2.0", id, result });

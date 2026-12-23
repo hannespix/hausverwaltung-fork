@@ -3,7 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { requireWriter } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
-import { date, money, wallTime } from "@/lib/format";
+import { date, money, slotTime } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { scoreApplicant } from "@/lib/applicants";
@@ -57,6 +57,7 @@ export default async function UnitLeasingPage({ params }: { params: Promise<{ un
         <Figure label={t("applicant.count")} value={String(list.length)} />
       </div>
       <p className="text-sm text-muted-foreground">{t("applicant.fair")} <Link href={`/units/${unitId}`} className="underline">{t("applicant.unitFile")}</Link></p>
+      {warm == null && <p className="rounded-xl border border-amber-500/50 bg-amber-500/10 px-4 py-3 text-sm">{t("applicant.noRent")}</p>}
       {list.length === 0 && <p className="text-sm text-muted-foreground">{t("applicant.empty")}</p>}
       <div className="space-y-3">
         {ranked.map(({ a, score, reasons }) => {
@@ -73,7 +74,7 @@ export default async function UnitLeasingPage({ params }: { params: Promise<{ un
                       <Badge variant="secondary" title={t("applicant.scoreHint")}>{t("applicant.score", { score })}</Badge>
                     </div>
                     <div className="text-sm text-muted-foreground">{a.phone && <PhoneLink phone={a.phone} />}{a.phone && a.email ? " · " : ""}{a.email}</div>
-                    {a.viewingAt && <div className="text-sm">{t("applicant.viewing", { date: wallTime(a.viewingAt, df) })}</div>}
+                    {a.viewingAt && <div className="text-sm">{t("applicant.viewing", { date: slotTime(a.viewingAt, df) })}</div>}
                   </div>
                   <div className="flex items-center">
                     <ApplicantDialog applicant={{ ...a, moveIn: a.moveIn?.toISOString().slice(0, 10) ?? null }} />

@@ -38,6 +38,15 @@ const spec = {
         responses: { "200": { description: "OK" }, "404": { description: "Not found" } },
       },
     },
+    "/api/v1/insights": { get: listOp("Auswertungen", "Verfügbare Auswertungen mit Parametern") },
+    "/api/v1/insights/{name}": {
+      get: {
+        tags: ["Auswertungen"], summary: "Auswertung abrufen (Portfolio, Auffälligkeiten, Rechnungsprüfung, Instandhaltungsplan, Energie, Rechtsänderungen, Bewerbungen, Angebotsvergleich)", security: [{ bearerAuth: [] }],
+        description: "Namen und Parameter liefert GET /api/v1/insights. Für lange Texte (read_contract, analyse_note) POST mit JSON {text}; gespeichert wird nichts.",
+        parameters: [{ name: "name", in: "path", required: true, schema: { type: "string" } }],
+        responses: { "200": { description: "OK" }, "400": { description: "Parameter fehlt" }, "404": { description: "Not found" } },
+      },
+    },
     "/api/v1/units": { get: listOp("Einheiten", "Einheiten auflisten") },
     "/api/v1/meters": {
       get: {

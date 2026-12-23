@@ -2824,7 +2824,7 @@
     "accept": "Accept",
     "reject": "Decline",
     "rejectMail": "Decline by email",
-    "rejectRest": "Decline the other {count}",
+    "rejectRest": "{count, plural, one {Decline the other application} other {Decline the other #}}",
     "lease": "Create lease",
     "purge": "Delete declined",
     "purgeDesc": "Permanently deletes the data of all declined applications for this unit. Usually done a few months after declining.",
@@ -2846,8 +2846,10 @@
       "incomeOpen": "Income open",
       "sizeOpen": "Household size open",
       "moveInOpen": "Move-in open",
-      "documentsOpen": "Documents missing"
-    }
+      "documentsOpen": "Documents missing",
+      "rentOpen": "Income given, rent of the unit missing"
+    },
+    "noRent": "No rent is stored for this unit yet. With a rent (unit file, letting) the brochure is complete and income can be compared."
   },
   "expose": {
     "download": "Brochure (PDF)",
@@ -2967,7 +2969,7 @@
     "usageUp": "{type} in {unit} {year}: {now} instead of {before} (+{pct} %). Check for leak or reading error.",
     "usageZero": "{type} in {unit} {year}: no usage although occupied. Check the meter.",
     "repairs": "High repair costs: {perSqm} per m² a year, about {perYear} in total",
-    "repeated": "{kind}: {count} reports for the same place in twelve months, last on {last}. Fix the cause, not the case.",
+    "repeated": "{kind}: {count} reports for the same place in twelve months, last “{last}”. Fix the cause, not the case.",
     "source": "Average costs: Deutscher Mieterbund service charge survey 2024 (Germany). Hints do not replace a check of the individual case."
   },
   "portfolio": {
@@ -2989,12 +2991,12 @@
       "1": "medium",
       "2": "high"
     },
-    "how": "Own costs are the non-apportionable costs of the last year with entries. Condominium associations are not included.",
+    "how": "Own costs are the non-apportionable costs of the last year with entries. If costs are missing, the surplus is too high. Condominium associations are not included.",
     "risk": {
-      "vacancy": "{empty} of {units} units empty",
+      "vacancy": "{empty} of {units} {units, plural, one {unit} other {units}} empty",
       "concentration": "{pct} % of rent from one party ({tenant})",
       "arrears": "{amount} in arrears",
-      "ending": "{count} leases end within eight months",
+      "ending": "{count, plural, one {# lease ends} other {# leases end}} within eight months",
       "negative": "{amount} a year not covered",
       "thin": "only {pct} % surplus",
       "energy": "high energy demand ({value} kWh/m²)",
@@ -3024,7 +3026,7 @@
     "lifetimeField": "Lifetime in years (otherwise {years})",
     "costField": "Cost, if known",
     "overdueList": "Overdue: {list}",
-    "unknownCount": "{count} components without a year",
+    "unknownCount": "{count, plural, one {# component without a year} other {# components without a year}}",
     "fine": "All on track",
     "how": "Lifetimes and costs are rough values per square metre. Your own entries take precedence. Get quotes before decisions and financing.",
     "kind": {
@@ -3038,7 +3040,9 @@
       "TREPPENHAUS": "Stairwell",
       "RAUCHMELDER": "Smoke alarms",
       "HAUSTUER": "Front door"
-    }
+    },
+    "blank": "{count, plural, one {# property has} other {# properties have}} no build year or components. These costs are not included yet.",
+    "blankOne": "Build year and components are missing. Enter below when things were last renewed and the plan will calculate."
   },
   "energy": {
     "title": "Energy",
@@ -3072,8 +3076,10 @@
       "windows": "Plan energy-efficient windows and facade at the next renewal",
       "highUnits": "Clearly higher consumption than usual in the house: {units}",
       "rising": "Consumption up {pct} %: check controls and readings",
-      "co2Data": "Add the CO₂ amount from the bill, otherwise the CO₂ cost split is missing"
-    }
+      "co2Data": "Add the CO₂ amount from the bill, otherwise the CO₂ cost split is missing",
+      "incomplete": "Meter readings do not match the heating costs; some are probably missing. Consumption per m² is not meaningful."
+    },
+    "unknown": "{count, plural, one {# property without consumption data} other {# properties without consumption data}}"
   },
   "inspection": {
     "title": "Inspections",
@@ -3084,7 +3090,7 @@
     "list": "Inspections",
     "empty": "No inspections yet.",
     "running": "in progress",
-    "defects": "{count} defects",
+    "defects": "{count, plural, one {# defect} other {# defects}}",
     "due": "Not inspected for over a year",
     "noneDue": "All properties were inspected in the last year.",
     "never": "never",
@@ -3138,7 +3144,7 @@
       "KUENFTIG": "future law",
       "BESCHLOSSEN": "passed, not yet in force"
     },
-    "open": "{count} properties affected",
+    "open": "{count, plural, one {# property affected} other {# properties affected}}",
     "done": "done",
     "notAffected": "does not affect you",
     "todo": "To do",
@@ -3197,7 +3203,8 @@
       "title": "Cable TV can no longer be passed on",
       "text": "Since July 2024, cable TV costs may no longer be part of the service charge statement.",
       "todo": "Set cable costs from 2025 to “not apportionable”."
-    }
+    },
+    "until": "deadline {date}"
   },
   "contract": {
     "title": "Read contracts",
@@ -3210,7 +3217,7 @@
     "paste": "Paste text instead",
     "text": "Contract text",
     "read": "Read contract",
-    "hints": "{count} hints",
+    "hints": "{count, plural, one {# hint} other {# hints}}",
     "noticeBy": "give notice by {date}",
     "ends": "ends {date}",
     "open": "Open document",
@@ -3218,8 +3225,8 @@
     "lease": "Lease",
     "deadline": "Term ends {end}. Notice must arrive by {notice}.",
     "data": "Key data",
-    "missing": "not found",
-    "months": "{count} months",
+    "missing": "Not found: {list}",
+    "months": "{count, plural, one {# month} other {# months}}",
     "compare": "Comparison with stored data",
     "same": "All details found match.",
     "differs": "{field}: contract {contract}, stored {stored}",
@@ -3275,7 +3282,8 @@
       "indexAndSteps": "Index rent and stepped rent exclude each other.",
       "waiverLong": "A notice waiver above four years is invalid in standard contracts.",
       "autoRenew": "The contract renews automatically. The notice date is in the calendar."
-    }
+    },
+    "nothing": "nothing"
   },
   "ownerReport": {
     "pageTitle": "Owner reports",

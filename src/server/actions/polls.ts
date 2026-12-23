@@ -6,7 +6,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireWriter, type SessionUser } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
-import { wallTime } from "@/lib/format";
+import { slotTime } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { notifyManagers } from "@/lib/notify";
 import { recordTicketUpdate } from "@/lib/ticket-history";
@@ -96,7 +96,7 @@ export async function confirmPoll(_p: ActionState, fd: FormData): Promise<Action
   if (!claimed) return { error: "Der Termin steht schon fest" };
   if (poll.ticket) await recordTicketUpdate(tenantId, user.name, poll.ticket, { visitChanged: true, visitAt: slot.start });
   await audit(user, "UPDATE", "AppointmentPoll", poll.id, `Termin bestätigt: ${poll.title}`);
-  const when = wallTime(slot.start, await getDateLocale("de"));
+  const when = slotTime(slot.start, await getDateLocale("de"));
   const name = await sender(tenantId);
   const notice = await mailAll(user, poll.participants, `Termin steht fest: ${poll.title}`, (p) => [`Guten Tag ${p.name},`, `der Termin für „${poll.title}“ steht fest: ${when} Uhr.${poll.location ? ` Ort: ${poll.location}.` : ""}`, `Freundliche Grüße\n${name}`].join("\n\n"));
   revalidatePath("/", "layout");

@@ -4,6 +4,7 @@ import { money, date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
 import { getTenantCurrency } from "@/lib/tenant-currency";
 import { loadEnergy } from "@/server/insights";
+import { byName } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,9 @@ export default async function EnergyPage({ searchParams }: { searchParams: Promi
   const n = (x: number) => Math.round(x).toLocaleString(locale);
   const sum = (f: (r: (typeof list)[number]["report"]) => number) => list.reduce((s, p) => s + f(p.report), 0);
   const saving = sum((r) => r.tips.reduce((s, x) => s + x.saving, 0));
-  const sorted = [...list].sort((a, b) => b.report.perSqm - a.report.perSqm || b.report.cost - a.report.cost);
+  const known = list.filter((p) => p.report.kwh || p.report.cost || p.certificate.cls);
+  const unknown = list.filter((p) => !known.includes(p));
+  const sorted = [...known].sort((a, b) => b.report.perSqm - a.report.perSqm || b.report.cost - a.report.cost);
   return (
     <div className="space-y-6">
       <PageHead title={t("energy.title")} subtitle={t("energy.subtitle", { year })}>
@@ -34,7 +37,7 @@ export default async function EnergyPage({ searchParams }: { searchParams: Promi
         <Figure label={t("energy.co2")} value={`${(sum((r) => r.co2Kg) / 1000).toLocaleString(locale, { maximumFractionDigits: 1 })} t`} hint={t("energy.landlordShare", { amount: m(sum((r) => r.co2?.landlordAmount ?? 0)) })} />
         <Figure label={t("energy.saving")} value={saving ? t("plan.about", { amount: m(saving) }) : "–"} hint={t("energy.savingHint")} />
       </div>
-      {sorted.length === 0 && <p className="text-sm text-muted-foreground">{t("plan.empty")}</p>}
+      {list.length === 0 && <p className="text-sm text-muted-foreground">{t("plan.empty")}</p>}
       <div className="grid gap-4 lg:grid-cols-2">
         {sorted.map((p) => (
           <Card key={p.id}>
@@ -59,6 +62,12 @@ export default async function EnergyPage({ searchParams }: { searchParams: Promi
           </Card>
         ))}
       </div>
+      {unknown.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">{t("energy.unknown", { count: unknown.length })}</CardTitle><p className="text-sm text-muted-foreground">{t("energy.noData", { year })}</p></CardHeader>
+          <CardContent className="flex flex-wrap gap-x-4 gap-y-1 text-sm">{[...unknown].sort(byName).map((p) => <Link key={p.id} href={`/properties/${p.id}`} className="hover:underline">{p.name}</Link>)}</CardContent>
+        </Card>
+      )}
       <p className="text-xs text-muted-foreground">{t("energy.how")}</p>
     </div>
   );

@@ -1,5 +1,6 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { requireUser, roleAllows, WRITE_ROLES } from "@/lib/rbac";
+import { byName } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
@@ -20,6 +21,7 @@ export default async function InspectionsPage() {
     prisma.inspection.findMany({ where: { tenantId: user.tenantId }, include: { property: { select: { name: true } }, items: { select: { rating: true } } }, orderBy: [{ status: "asc" }, { date: "desc" }], take: 100 }),
     prisma.property.findMany({ where: { tenantId: user.tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true, inspections: { orderBy: { date: "desc" }, take: 1, select: { date: true } } } }),
   ]);
+  props.sort(byName);
   const limit = new Date(new Date().getTime() - DUE_DAYS * 86_400_000);
   const due = props.filter((p) => !p.inspections[0] || p.inspections[0].date < limit);
   return (

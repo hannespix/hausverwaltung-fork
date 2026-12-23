@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
+import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { requireWriter } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
@@ -31,7 +32,7 @@ export async function readContract(_p: SaveCaptureState & { warn?: string }, fd:
   const data = r.source === "KI" ? { ...r.data, clauses: r.data.clauses.filter((c) => flat(text).includes(flat(c.quote))) } : r.data;
   const d = noticeDates(data, now);
   const c = await prisma.contractReading.create({
-    data: { tenantId, title: str(fd, "title", 200) || doc?.name || data.partner || data.subject || "Vertrag", kind: data.kind, documentId: doc?.id ?? null, leaseId: lease?.id ?? null, propertyId: property?.id ?? null, data: data as unknown as Prisma.InputJsonValue, source: r.source, endDate: d.end, noticeBy: d.noticeBy },
+    data: { tenantId, title: str(fd, "title", 200) || doc?.name || [(await getTranslations("contract.kind"))(data.kind), data.partner].filter(Boolean).join(" "), kind: data.kind, documentId: doc?.id ?? null, leaseId: lease?.id ?? null, propertyId: property?.id ?? null, data: data as unknown as Prisma.InputJsonValue, source: r.source, endDate: d.end, noticeBy: d.noticeBy },
   });
   await audit(user, "CREATE", "ContractReading", c.id, c.title);
   revalidatePath("/", "layout");

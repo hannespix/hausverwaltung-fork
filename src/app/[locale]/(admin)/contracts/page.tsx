@@ -1,5 +1,6 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { requireWriter } from "@/lib/rbac";
+import { byName } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { date } from "@/lib/format";
 import { getDateLocale } from "@/lib/date-locale";
@@ -22,6 +23,7 @@ export default async function ContractsPage() {
     aiReady(tenantId), prisma.property.findMany({ where: { tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.document.findMany({ where: { tenantId, category: "VERTRAG" }, orderBy: { createdAt: "desc" }, take: 200, select: { id: true, name: true } }),
   ]);
+  properties.sort(byName);
   const rows = list.map((c) => { const data = c.data as unknown as ContractData; return { c, data, hints: contractHints(data).length, ...noticeDates(data, now) }; })
     .sort((a, b) => (a.noticeBy ? +a.noticeBy : Infinity) - (b.noticeBy ? +b.noticeBy : Infinity));
   const soon = +now + 90 * 86_400_000;

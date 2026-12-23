@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { useRouter } from "@/i18n/navigation";
@@ -17,23 +17,20 @@ export function ActionForm({ action, children, className, warnText }: { action: 
   const router = useRouter();
   const [state, run, pending] = useActionState<State, FormData>(async (prev, fd) => {
     try {
-      return await action(prev, fd);
+      const next = await action(prev, fd);
+      // Hier statt in einem Effekt: nach revalidatePath kann der Knopf schon verschwunden sein, die Weiterleitung soll trotzdem kommen
+      if (next.warn && warnText) toast.warning(warnText);
+      if (next.href) router.push(next.href);
+      else if (next.ok) {
+        outboxToast((k) => t(k as never), next.notice, t("common.saved"));
+        router.refresh();
+      }
+      return next;
     } catch (e) {
       if (e && typeof e === "object" && String((e as { digest?: unknown }).digest).startsWith("NEXT_REDIRECT")) throw e;
       return { error: t("common.actionFailed") };
     }
   }, {});
-  const seen = useRef<State>(state);
-  useEffect(() => {
-    if (seen.current === state) return;
-    seen.current = state;
-    if (state.warn && warnText) toast.warning(warnText);
-    if (state.href) router.push(state.href);
-    else if (state.ok) {
-      outboxToast((k) => t(k as never), state.notice, t("common.saved"));
-      router.refresh();
-    }
-  }, [state, router, t, warnText]);
   return (
     <form
       className={className}

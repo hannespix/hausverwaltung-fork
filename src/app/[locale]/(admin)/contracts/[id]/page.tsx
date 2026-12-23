@@ -38,7 +38,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
     prisma.property.findMany({ where: { tenantId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
   const show = (k: string, v: unknown): string => {
-    if (v == null || v === "") return t("contract.missing");
+    if (v == null || v === "") return t("contract.nothing");
     if (typeof v === "boolean") return t(v ? "common.yes" : "common.no");
     if (MONEY.includes(k)) return money(Number(v), locale, currency);
     if (k === "start" || k === "end") return date(String(v), df);
@@ -47,6 +47,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
     return String(v);
   };
   const fields = (["partner", "subject", "start", "end", ...(d.kind === "MIETE" ? ["rentCold", "prepayment", "deposit", "area", "persons"] : ["yearlyAmount"]), "noticeMonths", "renewalMonths", ...(d.kind === "MIETE" ? ["waiverMonths", "indexed", "stepped"] : [])] as (keyof ContractData)[]);
+  const has = (k: keyof ContractData) => d[k] != null && d[k] !== "";
   const { end, noticeBy } = noticeDates(d, new Date());
   const l = c.lease;
   // Vertragsstand gegen Vertragsbeginn vergleichen, nicht gegen die heutige Miete
@@ -72,7 +73,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
         <div className="space-y-6">
           <Card>
             <CardHeader><CardTitle className="text-base">{t("contract.data")}</CardTitle></CardHeader>
-            <CardContent><dl className="divide-y text-sm">{fields.map((k) => <div key={k} className="flex justify-between gap-4 py-1.5"><dt className="text-muted-foreground">{t(`contract.field.${k}`)}</dt><dd className={`text-right ${d[k] == null || d[k] === "" ? "text-muted-foreground" : "font-medium"}`}>{show(k, d[k])}</dd></div>)}</dl></CardContent>
+            <CardContent><dl className="divide-y text-sm">{fields.filter(has).map((k) => <div key={k} className="flex justify-between gap-4 py-1.5"><dt className="text-muted-foreground">{t(`contract.field.${k}`)}</dt><dd className="text-right font-medium">{show(k, d[k])}</dd></div>)}</dl>{fields.some((k) => !has(k)) && <p className="mt-3 text-xs text-muted-foreground">{t("contract.missing", { list: fields.filter((k) => !has(k)).map((k) => t(`contract.field.${k}`)).join(", ") })}</p>}</CardContent>
           </Card>
           {l && (
             <Card>

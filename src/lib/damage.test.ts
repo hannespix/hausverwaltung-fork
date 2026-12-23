@@ -37,7 +37,7 @@ describe("Angebotsvergleich", () => {
     expect(r[0].offer.id).toBe("voll");
     const cheap = r.find((x) => x.offer.id === "billig")!;
     expect(cheap.incomplete).toBe(true);
-    expect(cheap.reasons).toContainEqual({ code: "missing", items: "Entsorgung, Inbetriebnahme" });
+    expect(cheap.reasons).toContainEqual({ code: "missing", items: "Entsorgung Altgerät, Inbetriebnahme" });
   });
   it("berücksichtigt Termin, Gewährleistung und Kostenvoranschlag", () => {
     const r = compareOffers([offer("A", 1000, { startDate: d("2027-05-01"), fixedPrice: false }), offer("B", 1050, { startDate: d("2027-02-01"), warrantyYears: 5 })]);

@@ -63,3 +63,8 @@ export function wallTime(value: Date | string | null | undefined, fmt = "de") {
   const d = typeof value === "string" ? new Date(value) : value;
   return new Intl.DateTimeFormat(intlLocale(fmt === "iso" ? "de" : fmt), { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }).format(d);
 }
+
+/** Terminvorschlag mit Wochentag, sonst wie wallTime: „Mo., 28.12.2026, 09:00“. */
+export function slotTime(value: Date, fmt = "de") {
+  return new Intl.DateTimeFormat(intlLocale(fmt === "iso" ? "de" : fmt), { weekday: "short", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(value);
+}
