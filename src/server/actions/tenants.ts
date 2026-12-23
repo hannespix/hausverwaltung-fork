@@ -10,6 +10,7 @@ import { ACTING_TENANT_COOKIE } from "@/lib/acting-tenant";
 import type { ActionState } from "@/lib/schemas";
 import { tenantProfileFrom } from "@/lib/tenant-profile";
 import { audit } from "@/lib/audit";
+import { deleteTenantData } from "@/server/delete-tenant";
 
 // Neuen Mandanten + ersten Admin anlegen (nur Instanz-Admin).
 export async function createTenant(_p: ActionState, fd: FormData): Promise<ActionState> {
@@ -68,6 +69,6 @@ export async function deleteTenant(fd: FormData): Promise<void> {
   const id = String(fd.get("id") ?? "");
   if (!id || id === user.homeTenantId) return; // eigenen Mandanten nie löschen
   if (id === user.tenantId) (await cookies()).delete(ACTING_TENANT_COOKIE); // ggf. Wechsel aufheben
-  await prisma.tenant.delete({ where: { id } }).catch(() => {});
+  await deleteTenantData(id);
   revalidatePath("/", "layout");
 }
