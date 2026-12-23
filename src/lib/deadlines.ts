@@ -12,7 +12,8 @@ export type DeadlineKind =
   | "STATEMENT_DUE"
   | "INSURANCE_END"
   | "TASK_DUE"
-  | "MAINTENANCE";
+  | "MAINTENANCE"
+  | "CONTRACT_NOTICE";
 
 export type Deadline = {
   kind: DeadlineKind;
@@ -38,6 +39,7 @@ export type DeadlineInput = {
   insurances: { id: string; insurer: string; property: string; endDate: Date | null }[];
   tasks: { id: string; title: string; dueDate: Date | null; done: boolean }[];
   maintenance: { id: string; title: string; property: string; nextDue: Date }[];
+  contracts?: { id: string; title: string; noticeBy: Date | null }[]; // ausgelesene Verträge
 };
 
 const day = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
@@ -95,6 +97,9 @@ export function collectDeadlines(input: DeadlineInput, from: Date, to: Date): De
     if (t.dueDate && !t.done) add({ kind: "TASK_DUE", date: day(t.dueDate), params: { title: t.title }, href: `/dashboard`, id: `task-${t.id}` });
   for (const m of input.maintenance)
     add({ kind: "MAINTENANCE", date: day(m.nextDue), params: { title: m.title, property: m.property }, href: `/tickets`, id: `maintenance-${m.id}` });
+
+  for (const c of input.contracts ?? [])
+    if (c.noticeBy) add({ kind: "CONTRACT_NOTICE", date: day(c.noticeBy), params: { title: c.title }, href: `/contracts/${c.id}`, id: `contract-${c.id}` });
 
   return out.sort((a, b) => +a.date - +b.date || a.kind.localeCompare(b.kind));
 }

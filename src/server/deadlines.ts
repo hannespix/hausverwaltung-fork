@@ -1,9 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { collectDeadlines, type Deadline } from "@/lib/deadlines";
+import { noticeDates, type ContractData } from "@/lib/contract-reader";
 
 /** Fristen eines Mandanten im Zeitraum (Kalenderseite und ICS-Abo). */
 export async function loadDeadlines(tenantId: string, from: Date, to: Date): Promise<Deadline[]> {
-  const [leases, properties, insurances, tasks, maintenance] = await Promise.all([
+  const [leases, properties, insurances, tasks, maintenance, contracts] = await Promise.all([
     prisma.lease.findMany({
       where: { tenantId, OR: [{ endDate: null }, { endDate: { gte: from } }] },
       select: {
@@ -19,6 +20,7 @@ export async function loadDeadlines(tenantId: string, from: Date, to: Date): Pro
     prisma.insurance.findMany({ where: { tenantId, endDate: { gte: from, lte: to } }, select: { id: true, insurer: true, endDate: true, property: { select: { name: true } } } }),
     prisma.task.findMany({ where: { tenantId, done: false, dueDate: { gte: from, lte: to } }, select: { id: true, title: true, dueDate: true, done: true } }),
     prisma.maintenanceContract.findMany({ where: { tenantId, nextDue: { gte: from, lte: to } }, select: { id: true, title: true, nextDue: true, property: { select: { name: true } } } }),
+    prisma.contractReading.findMany({ where: { tenantId, endDate: { not: null } }, select: { id: true, title: true, data: true } }),
   ]);
   return collectDeadlines(
     {
@@ -33,6 +35,8 @@ export async function loadDeadlines(tenantId: string, from: Date, to: Date): Pro
       insurances: insurances.map((i) => ({ id: i.id, insurer: i.insurer, endDate: i.endDate, property: i.property.name })),
       tasks,
       maintenance: maintenance.map((m) => ({ id: m.id, title: m.title, nextDue: m.nextDue, property: m.property.name })),
+      // bei stiller Verlängerung zählt das nächste Laufzeitende ab dem betrachteten Zeitraum
+      contracts: contracts.map((c) => ({ id: c.id, title: c.title, noticeBy: noticeDates(c.data as unknown as ContractData, from).noticeBy })),
     },
     from,
     to,

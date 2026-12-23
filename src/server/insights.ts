@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { findAnomalies, type AnomalyProperty } from "@/lib/anomalies";
 import { energyReport, energySource, kwhOf } from "@/lib/energy";
 import { matchLaws, type LawProperty } from "@/lib/law-changes";
+import { checkInvoice, readInvoice } from "@/lib/invoice-check";
 import { loanYear } from "@/lib/loan";
 import { maintenancePlan } from "@/lib/maintenance-plan";
 import { yearUsage } from "@/lib/meter-year";
@@ -229,4 +230,29 @@ export async function loadLaws(tenantId: string, now = new Date()) {
     };
   });
   return matchLaws(list, new Set(checks.map((c) => `${c.propertyId}|${c.lawKey}`)), now.toISOString().slice(0, 10));
+}
+
+/** Eingangsrechnungen der letzten 18 Monate lesen und prüfen (neueste zuerst). */
+export async function loadInvoiceChecks(tenantId: string, now = new Date(), take = 300) {
+  const [docs, contractors, offers] = await Promise.all([
+    prisma.document.findMany({
+      where: { tenantId, category: { in: ["RECHNUNG", "ERECHNUNG"] }, createdAt: { gte: new Date(+now - 550 * 86_400_000) } }, orderBy: { createdAt: "desc" }, take,
+      select: { id: true, name: true, content: true, contentAt: true, invoiceNo: true, invoiceTotal: true, propertyId: true, createdAt: true, property: { select: { name: true } } },
+    }),
+    prisma.contractor.findMany({ where: { tenantId }, select: { id: true, name: true, bankName: true, email: true } }),
+    prisma.offer.findMany({ where: { tenantId, accepted: true }, select: { contractorId: true, amount: true, ticket: { select: { title: true, propertyId: true } } } }),
+  ]);
+  const read = docs.map((d) => ({ doc: d, inv: readInvoice(d.id, (d.content ?? "").slice(0, 20_000), contractors, { number: d.invoiceNo, total: d.invoiceTotal == null ? null : Number(d.invoiceTotal) }) }));
+  const propIds = [...new Set(docs.flatMap((d) => d.propertyId ?? []))];
+  const years = [...new Set(read.flatMap((r) => (r.inv.year ? [r.inv.year, r.inv.year - 1] : [])))];
+  const costs = propIds.length ? await prisma.costEntry.groupBy({ by: ["propertyId", "year", "type"], where: { tenantId, propertyId: { in: propIds }, year: { in: years } }, _sum: { amount: true } }) : [];
+  const byYear = (pid: string | null, year: number | null) => Object.fromEntries(costs.filter((c) => c.propertyId === pid && c.year === year).map((c) => [c.type, Number(c._sum.amount ?? 0)]));
+  const others = read.map((r) => r.inv);
+  return read.map(({ doc, inv }) => ({
+    id: doc.id, name: doc.name, property: doc.property?.name ?? null, createdAt: doc.createdAt, pending: !doc.contentAt && !doc.invoiceTotal, ...inv,
+    findings: checkInvoice(inv, {
+      others, costsBefore: byYear(doc.propertyId, inv.year && inv.year - 1), costsNow: byYear(doc.propertyId, inv.year),
+      offers: offers.filter((o) => !doc.propertyId || !o.ticket.propertyId || o.ticket.propertyId === doc.propertyId).map((o) => ({ ticket: o.ticket.title, contractorId: o.contractorId, amount: Number(o.amount) })),
+    }),
+  }));
 }

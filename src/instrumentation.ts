@@ -15,4 +15,6 @@ export async function register() {
   startNotifyScheduler();
   const { startDocumentIndexScheduler } = await import("./lib/document-index");
   startDocumentIndexScheduler();
+  const { startReportScheduler } = await import("./lib/report-scheduler");
+  startReportScheduler();
 }
