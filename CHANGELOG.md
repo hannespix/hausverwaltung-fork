@@ -3,6 +3,52 @@
 Alle nennenswerten Änderungen an HaVeWa. Docker-Images tragen die Version aus `package.json`
 plus Build-Nummer (z. B. `0.4.2.170`), dazu `0.4.2`, `0.4` und `latest`.
 
+## 0.6.0 – unveröffentlicht
+
+### Update-Hinweise
+- Vor dem Update sichern (`deploy/backup.sh`). Mehrere neue Migrationen laufen beim Start automatisch.
+- Alle Benutzer melden sich einmal neu an. Danach empfehlen wir die Zwei-Faktor-Anmeldung unter Einstellungen.
+- `AUTH_SECRET` mitsichern: Damit sind jetzt auch die Zugangsdaten für KI, SMTP und IMAP verschlüsselt.
+
+### Neu
+- **Übernahme aus Win-CASA**: Datenbank `WINCASA.FDB` / `WINCASA2020.FDB` direkt auswählen. Sie wird im Browser gelesen, auch
+  aus einem ZIP; Objekte, Einheiten, Mieter und Verträge werden erkannt und vor dem Import gezeigt. „Aufbau speichern“ gibt
+  nur Tabellen und Spalten ohne Inhalte aus, um die Erkennung anzupassen.
+- **Erfassen**: Notiz aus Telefonat oder Besprechung einfügen, HaVeWa erkennt Mieter, Wohnung, Anliegen, Aufgaben und
+  Fristen und macht daraus Vorgang oder Protokoll. Dasselbe direkt aus einer E-Mail.
+- **Vorgang als eigene Seite**: Lösungsvorschlag, passende Handwerker, Angebotsvergleich mit fehlenden Positionen, Termin, Verlauf.
+- **Terminabstimmung** mit Handwerker, Mieter und Eigentümer über einen Link ohne Anmeldung.
+- **Neuvermietung**: Exposé als PDF, Bewerbungen mit nachvollziehbarer Vorauswahl, Absagen gesammelt, Löschen abgesagter Bewerbungen.
+- **Prüfungen**: Rechnungen gegen frühere Jahre und übliche Kosten, Auffälligkeiten bei Verbrauch und wiederholten Schäden.
+- **Portfolio**, **Instandhaltungsplan**, **Energie**, **Rechtsänderungen** je Objekt und **Eigentümerberichte** als PDF.
+- **Objektkontrolle**: Checkliste vor Ort, je Mangel ein Vorgang, Protokoll als PDF.
+- **Verträge auslesen**: Fristen, Mieten, Indexierung und Klauseln, Abgleich mit dem gespeicherten Vertrag.
+- **Zahlungen** vom Vertrag oder Mieter aus erfassen, älteste Forderung zuerst. **Sammelmahnung** mit Schuldnerliste, ein
+  Schreiben je Vertrag.
+- **Portal**: Schadensmeldung mit bis zu fünf Fotos.
+- **Zwei-Faktor-Anmeldung** und Bremse nach Fehlversuchen.
+- **API und MCP**: alle Auswertungen unter `/api/v1/insights` und als MCP-Werkzeuge, Angebote und Bewerbungen anlegen.
+
+### Verbessert
+- Lange Listen blättern auf dem Server: Mietverträge laden mit den Testdaten in 0,3 statt 4,3 Sekunden.
+- Suche findet einzelne Wörter, Telefonnummern und IBAN in jeder Schreibweise und Vorgänge.
+- Am Handy erscheinen Tabellen als Karten.
+
+### Behoben
+- **Sicherheit**: Jede Verwalterseite prüft die Rolle selbst, der Beirat sieht nur die eigene WEG, gesperrte Benutzer verlieren
+  den Zugang sofort, die Dokumentvorschau lädt kein fremdes Skript mehr.
+- SEPA-Lastschrift erzeugt eine vollständige pain.008-Datei mit den Daten des Mandanten statt Platzhaltern.
+- Heizkosten: Ablesungen vom Jahreswechsel zählen.
+- Bankimport: gleichnamige Zahler werden nicht mehr verwechselt, Sammelbuchungen zerlegt, Vorgemerktes ausgelassen.
+- Eine aufgeteilte Zahlung zu löschen, löscht nicht mehr die anderen Teile.
+- „1.250“ wird als eintausendzweihundertfünfzig gelesen.
+- Objekte, Einheiten und Mandanten mit Vorgängen ließen sich nicht löschen. Beim Löschen eines Mandanten verschwinden jetzt
+  auch dessen Vorgänge, Dokumente, E-Mails und Dateien.
+- Vertrag aus der Liste bearbeiten löschte die Notiz.
+
+### Intern
+- `docs/architektur.md`, Skill `.claude/skills/wincasa-import`, Datenbanktest `src/server/processes.db.test.ts`.
+
 ## 0.5.1 – 2026-12-17
 
 ### Behoben

@@ -7,6 +7,11 @@ _🇬🇧 [English](README.md) · 🇩🇪 Deutsch_
 Vollständige Immobilienverwaltungssoftware für **Miet- und WEG-Verwaltung**.
 Mandantenfähig, rollenbasiert, zweisprachig (DE/EN).
 
+> **Fork:** Diese Fassung baut auf [HaVeWa von Florian Gilde](https://github.com/fgilde/hausverwaltung) auf und bleibt unter
+> der AGPLv3. Neu sind unter anderem die Übernahme aus Win-CASA, Vorgänge mit Angebotsvergleich und Terminabstimmung,
+> Neuvermietung, Prüfungen, Portfolio, Instandhaltungsplan und Eigentümerberichte. Einzelheiten im
+> [Änderungsprotokoll](CHANGELOG.md), Aufbau in [docs/architektur.md](docs/architektur.md).
+
 ## Funktionsumfang
 
 Objekte/Einheiten/Personen · Zähler (Übersicht je Objekt, Haupt-/Allgemeinzähler, Einbauort, Eichfrist,
@@ -19,7 +24,7 @@ Abstimmung, Beschlusssammlung §24) · Dokumente (GoBD, E-Rechnung, Texterkennun
 (Tickets mit Workflow/Zeiterfassung, Handwerker, Wartung) · Verwalterhonorar ·
 Kautionskonten · Vorlagen/Serienbriefe · benutzerdefinierte Felder · Report-Manager ·
 Versicherungen · Grundsteuer · Zensus · Mieter-/Eigentümer-Portale ·
-camt.053-Import + DATEV-/SEPA-Export · Datenübernahme aus anderen Systemen (Domus 1000, Excel, CSV, Zensus-Export) · Kalender · E-Mail (Ein-/Ausgang) · Briefe (DIN 5008, Versand per Pingen oder Deutsche Post) · Dashboard ·
+camt.053-Import + DATEV-/SEPA-Export · Datenübernahme aus anderen Systemen (Win-CASA-Datenbank, Domus 1000, Excel, CSV, Zensus-Export) · Kalender · E-Mail (Ein-/Ausgang) · Briefe (DIN 5008, Versand per Pingen oder Deutsche Post) · Dashboard ·
 **REST-API + MCP-Server für KI-Agenten** (Token je Benutzer).
 
 ## Tech-Stack

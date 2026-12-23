@@ -26,7 +26,7 @@ description: Bestand aus Win-CASA (Firebird-Datenbank WINCASA.FDB / WINCASA2020.
    ```bash
    npx tsx .claude/skills/wincasa-import/wincasa.ts aufbau WINCASA2020.FDB
    ```
-   Gibt nur Tabellen, Spalten und Zeilenzahlen aus. Denselben Text liefert der Knopf „Aufbau speichern“ in der Oberfläche. Danach `src/lib/migrate-join.ts` ergänzen (Wörter für Spalten, Verknüpfungen) und einen Test mit erfundenen Daten in `src/lib/migrate-join.test.ts` hinzufügen.
+   Gibt nur Tabellen, Spalten und Zeilenzahlen aus. Denselben Text liefert der Knopf „Aufbau speichern“ in der Oberfläche. Danach `src/lib/migrate-join.ts` ergänzen (Wörter für Spalten, Verknüpfungen) und einen Test mit erfundenen Daten in `src/lib/firebird.test.ts` hinzufügen.
 
 ## Werkzeuge
 

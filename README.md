@@ -9,6 +9,11 @@ _🇬🇧 English · 🇩🇪 [Deutsch](README.de.md)_
 Complete property-management software for **rental and HOA (WEG) administration**.
 Multi-tenant, role-based, bilingual (DE/EN).
 
+> **Fork:** This version builds on [HaVeWa by Florian Gilde](https://github.com/fgilde/hausverwaltung) and stays under the
+> AGPLv3. It adds a Win-CASA database import, case pages with quote comparison and appointment polls, leasing, checks,
+> portfolio analysis, maintenance planning and owner reports. See the [changelog](CHANGELOG.md) (German) and
+> [docs/architektur.md](docs/architektur.md).
+
 ## Features
 
 Properties/units/people · meters (overview per property, main/common meters, location, calibration expiry,
@@ -87,7 +92,8 @@ can also issue tokens for other users). Authenticate with `Authorization: Bearer
 - **REST API** at `/api/v1` — read + write across all modules (properties, units,
   leases, finances, meetings, resolutions, documents, WEG plans, insurance, tax …),
   plus operations (charge run, dunning run, apply rent adjustment, bank import,
-  send email, upload document …). Interactive reference (Scalar) at `/api-reference`,
+  send email, upload document …) and analyses under `/api/v1/insights` (portfolio, checks,
+  maintenance, energy, quotes …). Interactive reference (Scalar) at `/api-reference`,
   OpenAPI spec at `/api/v1/openapi.json`.
 - **MCP server** (Model Context Protocol) at `/api/mcp` — connect Claude Desktop,
   ChatGPT or any MCP client so an AI can read **and manage** the portfolio. The exact
