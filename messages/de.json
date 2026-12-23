@@ -14,7 +14,8 @@
     "docs": "Dokumentation",
     "website": "Offizielle Webseite",
     "issues": "Issue melden",
-    "madeBy": "Entwickelt von"
+    "madeBy": "Entwickelt von",
+    "source": "Quelltext (AGPL)"
   },
   "common": {
     "search": "Suchen",

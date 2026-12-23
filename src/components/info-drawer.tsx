@@ -1,6 +1,6 @@
 "use client";
 
-import { Info, BookOpen, Globe, Bug, ExternalLink, Building2 } from "lucide-react";
+import { Info, BookOpen, Globe, Bug, Code2, ExternalLink, Building2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,11 +9,10 @@ import {
   SheetContent,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { APP_VERSION_FULL_NUMBER, APP_VERSION_LABEL, APP_BUILD, APP_SHA } from "@/lib/version";
+import { APP_VERSION_FULL_NUMBER, APP_VERSION_LABEL, APP_BUILD, APP_SHA, SOURCE_URL } from "@/lib/version";
 
 const DOCS_URL = "https://fgilde.github.io/hausverwaltung/docs/";
 const SITE_URL = "https://havewa.app";
-const ISSUES_URL = "https://github.com/fgilde/hausverwaltung/issues";
 const GILDE_URL = "https://www.gilde.org";
 const GILDE_LOGO = "https://www.gilde.org/gilde/logo.svg";
 
@@ -23,7 +22,8 @@ export function InfoDrawer({ tenantName }: { tenantName: string }) {
   const links = [
     { href: DOCS_URL, icon: BookOpen, label: t("docs") },
     { href: SITE_URL, icon: Globe, label: t("website") },
-    { href: ISSUES_URL, icon: Bug, label: t("issues") },
+    { href: SOURCE_URL, icon: Code2, label: t("source") },
+    { href: `${SOURCE_URL}/issues`, icon: Bug, label: t("issues") },
   ];
 
   return (

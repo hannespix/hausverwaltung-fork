@@ -5,7 +5,7 @@
 # Alternative ohne Registry: docker-compose.prod.yml (baut lokal).
 services:
   app:
-    image: ghcr.io/fgilde/hausverwaltung:latest
+    image: ${HAVEWA_IMAGE:-ghcr.io/hannespix/hausverwaltung:latest}
     container_name: havewa-app
     restart: unless-stopped
     depends_on:

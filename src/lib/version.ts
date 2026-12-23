@@ -15,3 +15,6 @@ export const APP_VERSION_FULL = APP_SHA ? `${APP_VERSION_LABEL} · ${APP_SHA}` :
 export function fullVersion(version: string, build: string): string {
   return /^\d+$/.test(build) ? `${version}.${build}` : `${version}-${build}`;
 }
+
+/** Quelltext dieser Fassung. Die AGPL (§ 13) verlangt, ihn allen Nutzern im Netz anzubieten: bei eigener Fassung anpassen. */
+export const SOURCE_URL = "https://github.com/hannespix/hausverwaltung";
