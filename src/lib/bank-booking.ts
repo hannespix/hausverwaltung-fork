@@ -54,19 +54,25 @@ export function newBookings<T extends Booking>(entries: T[], existing: Booking[]
 export type Payer = { firstName: string; lastName: string; iban: string | null; accountHolder: string | null };
 
 const norm = (s: string) =>
-  s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
-    .normalize("NFD").replace(/[^a-z0-9 ]/g, "");
+  s.normalize("NFC").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+    .normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, " ").trim();
 const ibanOf = (s: string) => s.replace(/\s/g, "").toUpperCase();
 
-/** Passt die Gegenseite der Bankbuchung zu einem Mieter? IBAN oder Nachname/Kontoinhaber. */
-export function payerMatches(p: Payer, counterparty?: string | null, counterpartyIban?: string | null): boolean {
-  if (counterpartyIban && p.iban && ibanOf(counterpartyIban) === ibanOf(p.iban)) return true;
-  const c = norm(counterparty ?? "");
-  if (!c) return false;
-  const words = (s: string) => norm(s).split(/\s+/).filter((w) => w.length >= 3);
-  const has = (s: string | null) => !!s && words(s).length > 0 && words(s).every((w) => c.includes(w));
-  return has(p.accountHolder) || has(p.lastName);
+/** Stehen alle Wörter des Namens als ganze Wörter in der Gegenseite? „Vogt“ passt nicht zu „Vogtmann“. */
+function nameIn(name: string | null, counterparty?: string | null): boolean {
+  const have = new Set(norm(counterparty ?? "").split(" "));
+  const words = norm(name ?? "").split(" ").filter((w) => w.length >= 3);
+  return words.length > 0 && words.every((w) => have.has(w));
 }
+const ibanMatches = (p: Payer, iban?: string | null) => !!iban && !!p.iban && ibanOf(iban) === ibanOf(p.iban);
+const nameMatches = (p: Payer, counterparty?: string | null) => nameIn(p.accountHolder, counterparty) || nameIn(p.lastName, counterparty);
+/** Kontoinhaber oder Vor- und Nachname, nicht nur der Nachname */
+const fullNameMatches = (p: Payer, counterparty?: string | null) =>
+  nameIn(p.accountHolder, counterparty) || (nameIn(p.lastName, counterparty) && nameIn(p.firstName, counterparty));
+
+/** Passt die Gegenseite der Bankbuchung zu einem Mieter? IBAN oder Nachname/Kontoinhaber. */
+export const payerMatches = (p: Payer, counterparty?: string | null, counterpartyIban?: string | null): boolean =>
+  ibanMatches(p, counterpartyIban) || nameMatches(p, counterparty);
 
 export type OpenCharge = {
   id: string;
@@ -75,6 +81,8 @@ export type OpenCharge = {
   paymentReference?: string | null;
   /** Vertrag + Monat: Sollstellungen derselben Gruppe (z. B. Kaltmiete + NK) dürfen gemeinsam bezahlt werden */
   group?: string | null;
+  /** Vertrag bzw. Teilfläche; ohne Angabe aus group bzw. der Zahlungskennung */
+  contract?: string | null;
   /** Art der Sollstellung (MIETE, NEBENKOSTEN, …) für die Aufteilung von Teil-/Überzahlungen */
   type?: string;
 };
@@ -92,22 +100,41 @@ export function referenceMatches(paymentReference?: string | null, text?: string
   return have.some((_, i) => want.every((w, j) => have[i + j] === w));
 }
 
+type Incoming = { amount: number; direction: string; reference?: string | null; counterparty?: string | null; counterpartyIban?: string | null };
+
+const contractOf = (o: OpenCharge) => o.contract ?? o.group?.split(":")[0] ?? o.paymentReference ?? o.id;
+const contracts = (list: OpenCharge[]) => new Set(list.map(contractOf)).size;
+const isExact = (o: OpenCharge, amount: number) => Math.abs(o.open - amount) < 0.005;
+
 /**
- * Erste offene Sollstellung (älteste Fälligkeit) mit gleichem Betrag; wird verbraucht.
- * Zuerst nach Zahlungskennung im Verwendungszweck, sonst nach passendem Zahler.
+ * Offene Sollstellungen, die zum Zahler gehören, nach der sichersten Angabe: Zahlungskennung, sonst IBAN, sonst Name
+ * (voller Name vor bloßem Nachnamen). Nennt die Buchung eine Kennung oder bekannte IBAN, zählt ein nur dem Namen
+ * nach passender anderer Vertrag nicht mehr. Ob das Ergebnis eindeutig ist, prüft der Aufrufer.
  */
-export function takeCharge(
-  open: OpenCharge[],
-  e: { amount: number; direction: string; reference?: string | null; counterparty?: string | null; counterpartyIban?: string | null },
-): string | null {
+function candidates(open: OpenCharge[], e: Incoming): OpenCharge[] {
+  const due = open.filter((o) => o.open > 0);
+  for (const fits of [
+    (o: OpenCharge) => referenceMatches(o.paymentReference, e.reference),
+    (o: OpenCharge) => o.payers.some((p) => ibanMatches(p, e.counterpartyIban)),
+    (o: OpenCharge) => o.payers.some((p) => fullNameMatches(p, e.counterparty)),
+    (o: OpenCharge) => o.payers.some((p) => nameMatches(p, e.counterparty)),
+  ]) {
+    const hits = due.filter(fits);
+    if (hits.length) return hits;
+  }
+  return [];
+}
+
+/**
+ * Offene Sollstellung des Zahlers mit gleichem Betrag, älteste Fälligkeit zuerst; wird verbraucht.
+ * Passen mehrere Verträge (zwei „Müller“ mit gleicher Miete), null: die Buchung bleibt zur Prüfung stehen.
+ */
+export function takeCharge(open: OpenCharge[], e: Incoming): string | null {
   if (e.direction !== "EINGANG") return null;
-  const exact = (o: OpenCharge) => o.open > 0 && Math.abs(o.open - e.amount) < 0.005;
-  const hit =
-    open.find((o) => exact(o) && referenceMatches(o.paymentReference, e.reference)) ??
-    open.find((o) => exact(o) && o.payers.some((p) => payerMatches(p, e.counterparty, e.counterpartyIban)));
-  if (!hit) return null;
-  hit.open = 0;
-  return hit.id;
+  const exact = candidates(open, e).filter((o) => isExact(o, e.amount));
+  if (contracts(exact) !== 1) return null;
+  exact[0].open = 0;
+  return exact[0].id;
 }
 
 /** id null = Rest ohne Sollstellung (Überzahlung, die nicht verteilt werden soll) */
@@ -118,28 +145,18 @@ export type ChargeHit = { id: string | null; amount: number };
  * die offenen Sollstellungen eines Vertrags und Monats (z. B. Kaltmiete + Nebenkosten getrennt)
  * zusammen genommen, wenn ihre Summe dem Betrag entspricht. Älteste Gruppe zuerst; wird verbraucht.
  */
-export function takeCharges(open: OpenCharge[], e: Parameters<typeof takeCharge>[1]): ChargeHit[] | null {
+export function takeCharges(open: OpenCharge[], e: Incoming): ChargeHit[] | null {
   if (e.direction !== "EINGANG") return null;
-  const id = takeCharge(open, e); // einzelne Sollstellung mit genau diesem Betrag hat Vorrang
-  if (id) return [{ id, amount: e.amount }];
-  const byRef = (o: OpenCharge) => referenceMatches(o.paymentReference, e.reference);
-  const byPayer = (o: OpenCharge) => o.payers.some((p) => payerMatches(p, e.counterparty, e.counterpartyIban));
-  for (const fits of [byRef, byPayer]) {
-    const groups = new Map<string, OpenCharge[]>();
-    for (const o of open) {
-      if (!o.group || !(o.open > 0) || !fits(o)) continue;
-      groups.set(o.group, [...(groups.get(o.group) ?? []), o]);
-    }
-    for (const g of groups.values()) {
-      if (g.length < 2) continue;
-      const sum = g.reduce((s, o) => s + o.open, 0);
-      if (Math.abs(sum - e.amount) >= 0.005) continue;
-      const hits = g.map((o) => ({ id: o.id, amount: Math.round(o.open * 100) / 100 }));
-      for (const o of g) o.open = 0;
-      return hits;
-    }
-  }
-  return null;
+  const cands = candidates(open, e);
+  const exact = cands.filter((o) => isExact(o, e.amount));
+  const groups = new Map<string, OpenCharge[]>();
+  for (const o of cands) if (o.group) groups.set(o.group, [...(groups.get(o.group) ?? []), o]);
+  const sums = [...groups.values()].filter((g) => g.length > 1 && Math.abs(g.reduce((s, o) => s + o.open, 0) - e.amount) < 0.005);
+  if (contracts([...exact, ...sums.flat()]) !== 1) return null; // keiner oder mehrere Verträge: nicht raten
+  const taken = exact.length ? [exact[0]] : sums[0]; // einzelne Sollstellung mit genau diesem Betrag hat Vorrang
+  const hits = taken.map((o) => ({ id: o.id, amount: exact.length ? e.amount : r2(o.open) }));
+  for (const o of taken) o.open = 0;
+  return hits;
 }
 
 export type PartialRules = {
@@ -162,52 +179,45 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
  */
 export function allocatePartial(
   open: OpenCharge[],
-  e: Parameters<typeof takeCharge>[1] & { date?: string | null },
+  e: Incoming & { date?: string | null },
   rules: PartialRules,
 ): ChargeHit[] | null {
   if (e.direction !== "EINGANG" || !(e.amount > 0)) return null;
-  const byRef = (o: OpenCharge) => referenceMatches(o.paymentReference, e.reference);
-  const byPayer = (o: OpenCharge) => o.payers.some((p) => payerMatches(p, e.counterparty, e.counterpartyIban));
-  for (const fits of [byRef, byPayer]) {
-    const cands = open.filter((o) => o.open > 0.005 && o.group && PARTIAL_TYPES.includes(o.type ?? "MIETE") && fits(o));
-    if (!cands.length) continue;
-    const leases = new Set(cands.map((o) => o.group!.split(":")[0]));
-    if (leases.size !== 1) return null; // Zahler passt zu mehreren Verträgen: nicht raten
-    const month = (e.date ?? new Date().toISOString()).slice(0, 7);
-    const monthOf = (o: OpenCharge) => o.group!.split(":")[1];
-    const months = [...new Set(cands.map(monthOf))].sort();
-    const current = [...months].reverse().find((m) => m <= month) ?? months[0];
-    const rank = (o: OpenCharge) => ((o.type === "NEBENKOSTEN") !== rules.nkFirst ? 1 : 0);
-    const byOrder = (a: OpenCharge, b: OpenCharge) => monthOf(a).localeCompare(monthOf(b)) || rank(a) - rank(b);
-    const seq = cands
-      .filter((o) => monthOf(o) === current || (rules.arrearsFirst && monthOf(o) < current))
-      .sort(byOrder);
-    let rest = r2(e.amount);
-    const hits: ChargeHit[] = [];
-    for (const o of seq) {
-      if (rest <= 0.005) break;
-      const take = r2(Math.min(o.open, rest));
-      hits.push({ id: o.id, amount: take });
-      o.open = r2(o.open - take);
-      rest = r2(rest - take);
-    }
-    if (rest > 0.005) {
-      // Miete vor der Sollstellung des Monats: nicht als Überzahlung auf einen alten Monat buchen, bleibt unzugeordnet
-      if (current !== month) {
-        // verbrauchte Beträge zurückgeben, sonst fehlen sie der nächsten Buchung desselben Laufs
-        for (const h of hits) { const o = seq.find((s) => s.id === h.id); if (o) o.open = r2(o.open + h.amount); }
-        return null;
-      }
-      const cur = cands.filter((o) => monthOf(o) === current);
-      const target = rules.overpayToNk ? (cur.find((o) => o.type === "NEBENKOSTEN") ?? cur.find((o) => o.type === "MIETE")) : undefined;
-      const hit = target && hits.find((h) => h.id === target.id);
-      if (hit) hit.amount = r2(hit.amount + rest);
-      else hits.push({ id: target?.id ?? null, amount: rest });
-      if (target) target.open = r2(target.open - rest);
-    }
-    return hits;
+  const cands = candidates(open, e).filter((o) => o.open > 0.005 && o.group && PARTIAL_TYPES.includes(o.type ?? "MIETE"));
+  if (contracts(cands) !== 1) return null; // kein Treffer, oder Zahler passt zu mehreren Verträgen: nicht raten
+  const month = (e.date ?? new Date().toISOString()).slice(0, 7);
+  const monthOf = (o: OpenCharge) => o.group!.split(":")[1];
+  const months = [...new Set(cands.map(monthOf))].sort();
+  const current = [...months].reverse().find((m) => m <= month) ?? months[0];
+  const rank = (o: OpenCharge) => ((o.type === "NEBENKOSTEN") !== rules.nkFirst ? 1 : 0);
+  const byOrder = (a: OpenCharge, b: OpenCharge) => monthOf(a).localeCompare(monthOf(b)) || rank(a) - rank(b);
+  const seq = cands
+    .filter((o) => monthOf(o) === current || (rules.arrearsFirst && monthOf(o) < current))
+    .sort(byOrder);
+  let rest = r2(e.amount);
+  const hits: ChargeHit[] = [];
+  for (const o of seq) {
+    if (rest <= 0.005) break;
+    const take = r2(Math.min(o.open, rest));
+    hits.push({ id: o.id, amount: take });
+    o.open = r2(o.open - take);
+    rest = r2(rest - take);
   }
-  return null;
+  if (rest > 0.005) {
+    // Miete vor der Sollstellung des Monats: nicht als Überzahlung auf einen alten Monat buchen, bleibt unzugeordnet
+    if (current !== month) {
+      // verbrauchte Beträge zurückgeben, sonst fehlen sie der nächsten Buchung desselben Laufs
+      for (const h of hits) { const o = seq.find((s) => s.id === h.id); if (o) o.open = r2(o.open + h.amount); }
+      return null;
+    }
+    const cur = cands.filter((o) => monthOf(o) === current);
+    const target = rules.overpayToNk ? (cur.find((o) => o.type === "NEBENKOSTEN") ?? cur.find((o) => o.type === "MIETE")) : undefined;
+    const hit = target && hits.find((h) => h.id === target.id);
+    if (hit) hit.amount = r2(hit.amount + rest);
+    else hits.push({ id: target?.id ?? null, amount: rest });
+    if (target) target.open = r2(target.open - rest);
+  }
+  return hits;
 }
 
 /**
@@ -268,6 +278,7 @@ export async function openCharges(tenantId: string): Promise<OpenCharge[]> {
       paymentReference: c.lease?.paymentReference ?? c.areaAllocation?.lease?.paymentReference ?? null,
       // Sammelzahlung (#167): Sollstellungen desselben Vertrags und Monats
       group: chargeGroup(c.leaseId ?? c.areaAllocation?.leaseId, c.period),
+      contract: c.leaseId ?? c.areaAllocation?.leaseId ?? c.areaAllocationId,
       type: c.type,
     }))
     .filter((c) => c.open > 0);
@@ -320,10 +331,16 @@ export async function importCamtStatement(
   });
   // Bankreferenz je Konto als externalId (#136); externalId ist je Mandant eindeutig
   const refId = (ref: string) => `camt:${accountId ?? ""}:${ref}`;
+  // Sammelbuchungen kamen früher als eine Buchung an: ist sie schon da, ihre Teile nicht noch einmal buchen
+  const wholeRefs = new Set(existing.map((p) => p.externalId));
+  const total = (p: (typeof existing)[number]) => p.splits.reduce((s, x) => s + Number(x.amount), Number(p.amount));
+  const wholeKeys = new Set(existing.map((p) => bookingKey({ date: p.date.toISOString().slice(0, 10), amount: total(p), direction: p.direction, reference: p.reference })));
+  const seenWhole = (e: BankEntry) =>
+    !!e.batch && ((!!e.batch.bankRef && wholeRefs.has(refId(e.batch.bankRef))) || wholeKeys.has(bookingKey({ ...e.batch, date: e.date })));
   const fresh = newBookings(
-    entries.map((e) => ({ ...e, ref: e.bankRef ? refId(e.bankRef) : null })),
+    entries.filter((e) => !seenWhole(e)).map((e) => ({ ...e, ref: e.bankRef ? refId(e.bankRef) : null })),
     existing.map((p) => ({
-      date: p.date.toISOString().slice(0, 10), amount: p.splits.reduce((s, x) => s + Number(x.amount), Number(p.amount)), direction: p.direction, reference: p.reference,
+      date: p.date.toISOString().slice(0, 10), amount: total(p), direction: p.direction, reference: p.reference,
       ref: p.externalId?.startsWith("camt:") ? p.externalId : null,
     })),
   );
