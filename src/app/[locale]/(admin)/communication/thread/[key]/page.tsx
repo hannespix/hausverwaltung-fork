@@ -17,7 +17,21 @@ import { attachmentDefaults, attachmentImportOptions } from "@/server/attachment
 import { EmailCompose } from "@/components/email-compose";
 import { sendEmail } from "@/server/actions/email";
 import { setThreadDone, deleteThread } from "@/server/actions/inbound";
+import { ActionButton } from "@/components/action-button";
+import { ApplicantDialog } from "@/components/applicant-dialog";
+import { ticketFromMail } from "@/server/actions/capture";
+import { looksLikeInquiry, parseInquiry } from "@/lib/applicants";
 import { cn } from "@/lib/utils";
+
+/** Vorbelegung aus der Anfrage; fehlende Kontaktdaten aus dem Absender (Portale schreiben im Namen anderer, deshalb zuletzt). */
+function applicantOf(body: string, fromName: string | null, from: string) {
+  const r = parseInquiry(body);
+  const parts = (fromName ?? "").split(/\s+/).filter(Boolean);
+  return {
+    firstName: r.firstName || (r.lastName ? "" : parts.slice(0, -1).join(" ")), lastName: r.lastName || parts.at(-1) || "", email: r.email || from, phone: r.phone || null,
+    persons: r.persons, netIncome: r.netIncome, moveIn: r.moveIn || null, documentsOk: false, message: body.slice(0, 10_000),
+  };
+}
 
 // Unterhaltung (#43): alle ein- und ausgehenden Mails eines Threads chronologisch.
 export default async function ThreadPage({ params }: { params: Promise<{ key: string }> }) {
@@ -68,6 +82,20 @@ export default async function ThreadPage({ params }: { params: Promise<{ key: st
   const nameOf = new Map(contacts.map((c) => [c.email!.toLowerCase(), `${c.firstName} ${c.lastName}`.trim()]));
   const toLabel = (to: string) =>
     to.split(/[,;]/).map((a) => a.trim()).filter(Boolean).map((a) => addr(nameOf.get(a.toLowerCase()), a)).join(", ");
+
+  // Eingegangene Mail → Vorgang oder Bewerbung
+  const mailIds = inboundMails.map((m) => m.id);
+  const [links, contractors] = await Promise.all([
+    prisma.inboundEmail.findMany({ where: { tenantId: user.tenantId, id: { in: mailIds } }, select: { id: true, ticketId: true, applicant: { select: { unitId: true } } } }),
+    prisma.contractor.findMany({ where: { tenantId: user.tenantId, email: { in: inboundMails.map((m) => m.fromAddress), mode: "insensitive" } }, select: { id: true, name: true, email: true } }),
+  ]);
+  const linkOf = new Map(links.map((l) => [l.id, l]));
+  const contractorOf = (a: string) => contractors.find((c) => c.email?.toLowerCase() === a.toLowerCase());
+  const inquiry = canWrite && inboundMails.some((m) => !linkOf.get(m.id)?.applicant && looksLikeInquiry(m.subject ?? "", m.body ?? ""));
+  const now = new Date();
+  const freeUnits = inquiry
+    ? await prisma.unit.findMany({ where: { tenantId: user.tenantId, leases: { none: { startDate: { lte: now }, OR: [{ endDate: null }, { endDate: { gte: new Date(now.getTime() + 180 * 86_400_000) } }] } } }, select: { id: true, label: true, building: { select: { property: { select: { name: true, city: true } } } } }, take: 300 })
+    : [];
 
   const first = messages[0];
   const last = messages[messages.length - 1];
@@ -174,6 +202,24 @@ export default async function ThreadPage({ params }: { params: Promise<{ key: st
                 </div>
                 {m.subject && m.subject !== subject && <div className="text-sm font-medium">{m.subject}</div>}
                 <MailBody html={m.dir === "out" ? m.html : null} text={m.body} />
+                {m.dir === "in" && canWrite && (
+                  <div className="flex flex-wrap items-center gap-2 border-t pt-2">
+                    {contractorOf(m.fromAddress) && <Link href={`/contractors/${contractorOf(m.fromAddress)!.id}`} className="text-sm underline">{t("mailTo.contractor", { name: contractorOf(m.fromAddress)!.name })}</Link>}
+                    {linkOf.get(m.id)?.ticketId ? (
+                      <Button size="sm" variant="ghost" render={<Link href={`/tickets/${linkOf.get(m.id)!.ticketId}`} />}>{t("mailTo.openTicket")}</Button>
+                    ) : (
+                      <ActionButton action={ticketFromMail} fields={{ id: m.id }} size="sm" variant="outline">{t("mailTo.ticket")}</ActionButton>
+                    )}
+                    {linkOf.get(m.id)?.applicant ? (
+                      <Button size="sm" variant="ghost" render={<Link href={`/leasing/${linkOf.get(m.id)!.applicant!.unitId}`} />}>{t("mailTo.openApplicant")}</Button>
+                    ) : freeUnits.length > 0 && looksLikeInquiry(m.subject ?? "", m.body ?? "") && (
+                      <ApplicantDialog
+                        inboundEmailId={m.id} units={freeUnits.map((u) => ({ value: u.id, label: `${u.building.property.name} · ${u.label}` }))} trigger={<Button size="sm">{t("mailTo.applicant")}</Button>}
+                        applicant={applicantOf(m.body ?? "", m.fromName, m.fromAddress)}
+                      />
+                    )}
+                  </div>
+                )}
                 {m.attachments.length > 0 && (
                   <div className="border-t pt-2">
                     <MailAttachmentList

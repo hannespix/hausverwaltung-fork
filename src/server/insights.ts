@@ -249,7 +249,7 @@ export async function loadInvoiceChecks(tenantId: string, now = new Date(), take
   const byYear = (pid: string | null, year: number | null) => Object.fromEntries(costs.filter((c) => c.propertyId === pid && c.year === year).map((c) => [c.type, Number(c._sum.amount ?? 0)]));
   const others = read.map((r) => r.inv);
   return read.map(({ doc, inv }) => ({
-    id: doc.id, name: doc.name, property: doc.property?.name ?? null, createdAt: doc.createdAt, pending: !doc.contentAt && !doc.invoiceTotal, ...inv,
+    name: doc.name, property: doc.property?.name ?? null, createdAt: doc.createdAt, pending: !doc.contentAt && !doc.invoiceTotal, ...inv,
     findings: checkInvoice(inv, {
       others, costsBefore: byYear(doc.propertyId, inv.year && inv.year - 1), costsNow: byYear(doc.propertyId, inv.year),
       offers: offers.filter((o) => !doc.propertyId || !o.ticket.propertyId || o.ticket.propertyId === doc.propertyId).map((o) => ({ ticket: o.ticket.title, contractorId: o.contractorId, amount: Number(o.amount) })),

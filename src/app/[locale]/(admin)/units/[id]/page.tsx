@@ -125,7 +125,10 @@ export default async function UnitDetailPage({
             <FileSignature className="size-4" />
             {t("leases.title")}
           </CardTitle>
+          <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" render={<Link href={`/leasing/${unit.id}`} />}>{t("applicant.open")}</Button>
           <LeaseDialog presetUnitId={unit.id} persons={personOpts} customDefs={leaseDefs} triggerLabel={t("leases.new")} />
+          </div>
         </CardHeader>
         <CardContent className="space-y-2">
           {unit.leases.length === 0 ? (

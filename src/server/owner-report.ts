@@ -71,6 +71,8 @@ export async function ownerReportPdf(tenantId: string, propertyId: string, perio
     { type: "text", text: t(r.arrears > 0 ? "ownerReport.summaryArrears" : "ownerReport.summary", { due: m(r.due), arrears: m(r.arrears) }) },
     h("income"), r.incomes.length ? table(r.incomes, r.income) : none(),
     h("costs"), r.costs.length ? table(r.costs, r.cost) : none(),
+    // nur im Quartalsbericht, sonst fehlt nichts
+    ...(period.key.includes("Q") && !period.key.endsWith("Q4") ? [{ type: "text" as const, text: t("ownerReport.costNote") }] : []),
     h("letting"), { type: "text", text: r.vacant.length ? t("ownerReport.vacant", { units: r.vacant.slice(0, 15).join(", ") + (r.vacant.length > 15 ? " …" : "") }) : t("ownerReport.fullyLet") },
     ...(r.moves.length ? [{ type: "bullets" as const, items: r.moves.slice(0, 30).map((x) => t(`ownerReport.move_${x.kind}`, { unit: x.unit, date: date(x.date, df) })) }] : []),
     h("tickets"),

@@ -26,6 +26,16 @@ import {
   Percent,
   TrendingUp,
   ArrowLeftRight,
+  CalendarCheck,
+  ChartPie,
+  FileSearch,
+  HardHat,
+  Leaf,
+  ListChecks,
+  Phone,
+  Scale,
+  Send,
+  SearchCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -47,6 +57,9 @@ export const navGroups: NavGroup[] = [
         children: [
           { key: "nav.units", href: "/units", icon: DoorOpen },
           { key: "nav.insurance", href: "/insurance", icon: ShieldCheck },
+          { key: "nav.inspections", href: "/inspections", icon: ListChecks },
+          { key: "nav.maintenancePlan", href: "/maintenance-plan", icon: HardHat },
+          { key: "nav.energy", href: "/energy", icon: Leaf },
           { key: "nav.zensus", href: "/zensus", icon: ClipboardList },
         ],
       },
@@ -59,6 +72,7 @@ export const navGroups: NavGroup[] = [
           { key: "nav.leasing", href: "/leasing", icon: Handshake },
           { key: "nav.rentIncreases", href: "/rent-increases", icon: TrendingUp },
           { key: "nav.tenantChanges", href: "/tenant-changes", icon: ArrowLeftRight },
+          { key: "nav.contracts", href: "/contracts", icon: FileSearch },
         ],
       },
     ],
@@ -73,6 +87,7 @@ export const navGroups: NavGroup[] = [
         children: [{ key: "nav.dunning", href: "/dunning", icon: AlertTriangle }],
       },
       { key: "nav.statements", href: "/statements", icon: Calculator },
+      { key: "nav.portfolio", href: "/portfolio", icon: ChartPie, children: [{ key: "nav.checks", href: "/checks", icon: SearchCheck }, { key: "nav.ownerReports", href: "/owner-reports", icon: Send }] },
       { key: "nav.tax", href: "/tax", icon: Percent },
       { key: "nav.weg", href: "/weg", icon: Landmark, weg: true, children: [{ key: "nav.meetings", href: "/meetings", icon: Gavel, weg: true }] },
     ],
@@ -80,7 +95,8 @@ export const navGroups: NavGroup[] = [
   {
     labelKey: "nav.groupOperations",
     items: [
-      { key: "nav.calendar", href: "/calendar", icon: CalendarDays },
+      { key: "nav.capture", href: "/capture", icon: Phone },
+      { key: "nav.calendar", href: "/calendar", icon: CalendarDays, children: [{ key: "nav.polls", href: "/polls", icon: CalendarCheck }] },
       { key: "nav.tickets", href: "/tickets", icon: Wrench },
       { key: "nav.documents", href: "/documents", icon: FolderOpen },
       { key: "nav.notes", href: "/notes", icon: StickyNote },
@@ -92,6 +108,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { key: "nav.reports", href: "/reports", icon: BarChart3 },
       { key: "nav.templates", href: "/templates", icon: FileText },
+      { key: "nav.laws", href: "/laws", icon: Scale },
       { key: "nav.audit", href: "/audit", icon: ScrollText },
       { key: "nav.tenants", href: "/tenants", icon: Building, superAdmin: true },
       { key: "nav.import", href: "/import", icon: Import },

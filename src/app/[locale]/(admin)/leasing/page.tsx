@@ -24,6 +24,7 @@ export default async function LeasingPage() {
       include: {
         building: { include: { property: { select: { name: true } } } },
         leases: { select: { startDate: true, endDate: true } },
+        _count: { select: { applicants: true } },
       },
       orderBy: { createdAt: "asc" },
     }),
@@ -82,13 +83,16 @@ export default async function LeasingPage() {
                 {vacantUnits.map((u) => (
                   <Link
                     key={u.id}
-                    href={`/units/${u.id}`}
+                    href={`/leasing/${u.id}`}
                     className="flex items-center justify-between rounded-md border px-3 py-2 text-sm hover:bg-muted"
                   >
                     <span>
                       {u.building.property.name} · {u.label}
                     </span>
-                    <Badge variant="outline">{Number(u.area).toFixed(0)} m²</Badge>
+                    <span className="flex shrink-0 gap-1">
+                      {u._count.applicants > 0 && <Badge>{u._count.applicants} {t("applicant.open")}</Badge>}
+                      <Badge variant="outline">{Number(u.area).toFixed(0)} m²</Badge>
+                    </span>
                   </Link>
                 ))}
               </div>
@@ -112,7 +116,7 @@ export default async function LeasingPage() {
                 {endingLeases.map((l) => (
                   <Link
                     key={l.id}
-                    href={`/leases/${l.id}`}
+                    href={`/leasing/${l.unitId}`}
                     className="flex items-center justify-between rounded-md border px-3 py-2 text-sm hover:bg-muted"
                   >
                     <span>
